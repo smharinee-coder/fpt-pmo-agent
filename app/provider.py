@@ -56,7 +56,11 @@ class Session:
     def diagnostics(self):
         status = "Unavailable · approval required"
         if os.getenv("PMO_APPROVAL"):
-            status = "Configured · unverified"
+            try:
+                workiq.settings()
+                status = "Configured · unverified"
+            except ProviderError:
+                status = "Unavailable · incomplete configuration"
         if self.stats["last_error"]:
             status = "Unavailable · last attempt failed"
         elif self.stats["last_success"]:
@@ -79,6 +83,8 @@ class Session:
             with closing(sqlite3.connect(":memory:")) as db:
                 model = Live(self, objective, db)
                 result = callback(model)
+                if not model.attempted:
+                    raise ProviderError('Clarify scope and select an explicit reporting period before inference.')
             self.stats.update(last_success=datetime.now(timezone.utc).isoformat(),
                               last_error=None, validation="Accepted")
             return result
@@ -96,6 +102,7 @@ class Live(StructuredAdapter):
     """Reuse the pilot's strict parser, duplicate-key rejection and inference budget."""
     def __init__(self, session, objective, db):
         self.session, self.objective = session, objective
+        self.attempted = False
         self.adapter = Copilot(self, db)
 
     def ask(self, prompt):
@@ -103,6 +110,7 @@ class Live(StructuredAdapter):
             raise ProviderError("Context or inference limit reached")
         if approval(self.objective) != self.session.identity:
             raise ProviderError("Approval changed")
+        self.attempted = True
         self.session.left -= 1
         raw = self.session.client.ask(prompt)
         if len(raw.encode()) > limit("RESPONSE_BYTES", 4096, 4096):

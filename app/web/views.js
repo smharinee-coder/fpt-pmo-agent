@@ -114,7 +114,7 @@ function audit(limit){
 }
 function diagnostics(){
  const d=data.diagnostics
- return card("Agent connection",content(keyValues({provider:d.label,implementation:d.provider,connection:d.connection,method:d.method,
-  Microsoft_Copilot:d.copilot,screenshot_analysis:d.screenshot,available_views:d.capabilities.join(", "),tools:d.tools.join(", ")})),tag("Active"))+
+ return card("Agent connection",content(keyValues({provider:ui.live?"Microsoft 365 Copilot":d.label,local_provider:d.provider,connection:ui.live?d.copilot.status:d.connection,method:d.method,
+  ...d.copilot,vision:d.vision,local_OCR:d.screenshot,permitted_proposals:d.proposal_tools.join(", "),available_views:d.capabilities.join(", "),tools:d.tools.join(", ")})),tag(ui.live?d.copilot.status:"Active"))+
  card("Session errors",content(errors.map(note).join("")||hint("No recorded errors in this browser session.")))+audit(12)
 }
