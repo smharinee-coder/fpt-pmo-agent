@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPT PMO Workspace</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/app.css">
+<script src="/base.js" defer></script>
+<script src="/views.js" defer></script>
+<script src="/collection.js" defer></script>
+<script src="/assistant.js" defer></script>
+<script src="/finance.js" defer></script>
+<script src="/forms.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+<button id="menu" aria-label="Toggle navigation" aria-controls="nav"></button>
+<div class="brand" aria-label="FPT PMO Workspace"><i>F</i><i>P</i><i>T</i><strong>PMO Workspace</strong></div>
+<div class="selection"><select id="Project" aria-label="Project"></select><select id="period" aria-label="Reporting period"></select></div>
+<label class="search"><span id="glass"></span><input type="search" id="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off"></label>
+<button id="connection" data-act="diagnostics">Connecting…</button>
+<button id="bell" aria-label="Notifications" data-act="notifications"></button>
+<button id="profile" data-act="profile" aria-label="PMO profile"></button>
+</header>
+<div id="shell">
+<nav id="nav" aria-label="Main navigation"></nav>
+<main id="workspace" tabindex="-1"><p role="status">Loading project records…</p></main>
+</div>
+<button id="launcher" aria-controls="assistant" aria-expanded="false">Ask PMO Assistant</button>
+<aside id="assistant" aria-label="PMO Assistant" hidden>
+<div id="resize" role="separator" tabindex="0" aria-label="Resize assistant" aria-orientation="vertical"></div>
+<div class="assistant-head" id="head"></div>
+<div id="context"></div>
+<div id="messages" role="log" aria-label="Conversation"></div>
+<div id="suggestions"></div>
+<form id="chat"><textarea id="question" rows="2" maxlength="1500" required placeholder="Ask about this workspace…" aria-label="Ask the PMO assistant"></textarea><button class="send" aria-label="Send instruction"></button></form>
+</aside>
+<div id="loader" role="status" hidden>Updating workspace…</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<noscript>Enable JavaScript for this local workspace.</noscript>
+</body></html>

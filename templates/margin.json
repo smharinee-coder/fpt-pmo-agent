@@ -1,0 +1,8 @@
+{
+  "calculation": "margin_v1",
+  "description": "Illustrative only. Not approved by FPT.",
+  "fields": {
+    "revenue": ["official", "confirmed"],
+    "actual_cost": ["confirmed"]
+  }
+}

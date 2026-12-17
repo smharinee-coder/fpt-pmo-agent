@@ -1,0 +1,162 @@
+{
+  "scope": "portfolio",
+  "version": 3,
+  "facts": {
+    "period": "2026-11",
+    "currency": "USD",
+    "calculation": "margin_v1",
+    "resolved": 6,
+    "required": 6,
+    "projects": [
+      {
+        "project": "P001",
+        "name": "Project Alpha",
+        "figures": {
+          "revenue": "100000.00",
+          "actual_cost": "76000.00",
+          "profit": "24000.00",
+          "margin_pct": "24.00"
+        },
+        "gaps": {},
+        "candidates": {
+          "actual_cost": {
+            "76000.00": [
+              "close.csv!E2"
+            ]
+          },
+          "revenue": {
+            "100000.00": [
+              "ALP-314"
+            ]
+          }
+        },
+        "sources": {
+          "actual_cost": [
+            "close.csv!E2"
+          ],
+          "revenue": [
+            "ALP-314"
+          ]
+        },
+        "decisions": []
+      },
+      {
+        "project": "P002",
+        "name": "Project Beta",
+        "figures": {
+          "revenue": "80000.00",
+          "actual_cost": "68000.00",
+          "profit": "12000.00",
+          "margin_pct": "15.00"
+        },
+        "gaps": {},
+        "candidates": {
+          "actual_cost": {
+            "68000.00": [
+              "TEAMS-211"
+            ]
+          },
+          "revenue": {
+            "80000.00": [
+              "BET-182"
+            ]
+          }
+        },
+        "sources": {
+          "actual_cost": [
+            "TEAMS-211"
+          ],
+          "revenue": [
+            "BET-182"
+          ]
+        },
+        "decisions": []
+      },
+      {
+        "project": "P003",
+        "name": "Project Gamma",
+        "figures": {
+          "revenue": "120000.00",
+          "actual_cost": "108000.00",
+          "profit": "12000.00",
+          "margin_pct": "10.00"
+        },
+        "gaps": {},
+        "candidates": {
+          "actual_cost": {
+            "108000.00": [
+              "close.csv!E5"
+            ]
+          },
+          "revenue": {
+            "110000.00": [
+              "GAM-407"
+            ],
+            "120000.00": [
+              "MAIL-312",
+              "close.csv!E6",
+              "gamma-approval.csv!E2"
+            ]
+          }
+        },
+        "sources": {
+          "actual_cost": [
+            "close.csv!E5"
+          ],
+          "revenue": [
+            "MAIL-312",
+            "close.csv!E6",
+            "gamma-approval.csv!E2"
+          ]
+        },
+        "decisions": [
+          {
+            "field": "revenue",
+            "actor": "portfolio-pmo",
+            "utc": "2026-12-16 16:32:40",
+            "ref": "MAIL-312",
+            "amount": "120000.00",
+            "reason": "Synthetic Finance sign-off includes change order CO-17.",
+            "options": {
+              "110000.00": [
+                "GAM-407"
+              ],
+              "120000.00": [
+                "MAIL-312",
+                "close.csv!E6",
+                "gamma-approval.csv!E2"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "revenue": "300000.00",
+      "actual_cost": "252000.00",
+      "profit": "48000.00",
+      "margin_pct": "16.00"
+    },
+    "commentary": "The portfolio recorded USD 300,000.00 in revenue and USD 252,000.00 in actual costs. The resulting weighted margin was 16.00%. Project Gamma uses the revenue confirmed by MAIL-312.",
+    "synthetic": true,
+    "generation": "deterministic"
+  },
+  "editor_note": "",
+  "events": [
+    {
+      "version": 3,
+      "status": "draft",
+      "actor": "portfolio-pmo",
+      "utc": "2026-12-16 16:32:40",
+      "note": "New evidence snapshot",
+      "digest": "af4dd52aad2500184b61309859a1ca148ae430884f9165d93369b05a414e8249"
+    }
+  ],
+  "current": true,
+  "audience": "senior",
+  "release_mode": "simulation",
+  "status": "draft",
+  "complete": true,
+  "commentary": "The portfolio recorded USD 300,000.00 in revenue and USD 252,000.00 in actual costs. The resulting weighted margin was 16.00%. Project Gamma uses the revenue confirmed by MAIL-312.",
+  "commentary_origin": "deterministic"
+}

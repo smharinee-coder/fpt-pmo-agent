@@ -1,0 +1,118 @@
+"use strict";
+const contextLabel=c=>title(c.scope)+" · "+calendar.periods.find(p=>p.id===c.period)?.label
+const chatting=()=>({period:ui.period,scope:ui.scope,type:ui.kind})
+const typeHere=()=>ui.kind===extraKind?"margin":ui.kind
+function remember(entry){
+ conversation.push({...chatting(),...entry})
+ save()
+}
+function starterButtons(){
+ const questions=[btn("inspect","Inspect current view",{},"","search")]
+ if(ui.tab==="worklogs"&&ui.scope!==portfolio)questions.push(btn("ask","Explain effort variance",{text:"Explain the effort variance"}))
+ if(ui.tab==="documents"&&ui.scope!==portfolio)questions.push(btn("ask","Find acceptance",{text:"Find customer acceptance confirmation"}))
+ questions.push(btn("ask","Identify missing information",{text:"What information is missing?"}))
+ if(ui.kind==="evm")questions.push(btn("ask","Behind schedule?",{text:"Which projects are behind schedule?"}))
+ if(ui.kind===extraKind)questions.push(btn("ask","Outstanding requirements",{text:"Show my outstanding information requirements"}))
+ questions.push(btn("ask","Draft "+types[ui.kind]+" report",{text:"Prepare the "+(ui.kind===extraKind?"comprehensive":ui.kind)+" report"}))
+ return questions
+}
+function observation(id,category,v){
+ const row=v.records.at(-1)
+ const summary=v.summary
+ const detail=Object.keys(summary).length?keyValues(summary):row?keyValues(Object.fromEntries(Object.entries(row).slice(0,9))):hint("No matching records.")
+ return box(title(id)+" · "+label(category),hint(v.source+" · "+v.records.length+" records")+detail+refList(v.references)+v.notes.map(hint).join("")+
+ actions(openView(category==="weekly"?"daily":category,"Open source view",id)+openView(category==="documents"?"milestones":"documents","Related evidence",id)),tag(v.availability))
+}
+async function attachViews(c){
+ if(c.kind!=="view")return
+ const category=c.category
+ c.records=await Promise.all(ids(c.scope).map(id=>api("/api/projects/"+id+"/"+category+"?"+new URLSearchParams({period:c.period,report_type:c.type==="evm"?"evm":"margin"}))))
+}
+function chatContent(c,index){
+ const active=c.period===ui.period&&(c.scope===ui.scope||c.scope===portfolio&&ui.scope===portfolio)
+ const stamp=hint(contextLabel(c)+" · "+types[c.type]+(c.project&&c.project!==c.scope?" · "+title(c.project):"")+(c.version?" · v"+c.version:""))
+ const restore=btn("restore","Return to scope",{index},"link","back")
+ const chatQuestion=c.question?'<div class="user">'+esc(c.question)+'</div>':""
+ let html=stamp+(c.answer?'<p class="answer">'+esc(c.answer)+'</p>':"")
+ const newer=conversation.slice(index+1).some(other=>other.period===c.period&&other.scope===c.scope&&other.type===c.type&&
+   ["requests","requirements","gaps","finding"].includes(other.kind))
+ if(!active&&c.kind!=="text")html+=restore
+ else if(c.kind==="report")html+=reportCard(c.type,c.scope,c.version,true)
+ else if(c.kind==="view")html+=c.records.map(v=>observation(v.project,c.category,v)).join("")
+ else if(c.kind==="metrics")html+=metrics(c.type,c.scope)+comparison(c.type,c.scope)+openView("financial","View evidence",c.scope,c.type)
+ else if(c.kind==="source")html+=openView(c.tab,"Open "+tabs[c.tab][0],c.scope,c.type)
+ else if(c.kind==="finding"&&!newer){
+  const x=data.extra[c.scope],f=x.recommendations.find(r=>r.topic===c.topic)
+  const q=x.requirements.find(r=>r.finding.topic===c.topic)
+  if(q)html+=requirementCard(c.scope,q)
+  else if(f&&f.status!=="dismissed")html+=recommendation(c.scope,f)
+  else html+=openView(c.topic==="effort"?"worklogs":"documents","Inspect evidence",c.scope)+btn("custom","New requirement",{id:c.scope})
+ }
+ else if(["requirements","requests","gaps"].includes(c.kind)&&!newer){
+  const kind=c.kind==="requirements"?extraKind:c.type
+  for(const id of ids(c.scope)){
+   if(c.project&&c.project!==id)continue
+   const reqs=requestsFor(kind,id),r=reqs.find(v=>v.id===c.rid)
+   if(c.rid&&(!r||r.version!==c.version)){html+=note("Earlier version. Review the current request.")+openView("requests","Open request",id,kind);continue}
+   if(kind!==extraKind)html+=gapCards(kind,id)
+   for(const req of reqs)if(["draft","approved","sent"].includes(req.status))html+=requestCard(kind,id,req)
+   html+=repliesFor(kind,id)
+   if(kind===extraKind)html+=supplementPanel(id)
+  }
+  html+=openView("requests","All requests",c.scope,kind)
+ }
+ return chatQuestion+'<div class="reply">'+html+'</div>'
+}
+function drawChat(scroll=false){
+ $("assistant").hidden=!ui.open
+ $("launcher").hidden=ui.open
+ document.body.classList.toggle("docked",ui.open)
+ $("launcher").setAttribute("aria-expanded",ui.open)
+ if(!ui.open)return
+ const button=(act,text,symbol)=>'<button data-act="'+act+'" aria-label="'+text+'" title="'+text+'">'+icon(symbol)+'</button>'
+ $("head").innerHTML='<div><b>PMO Assistant</b>'+hint(data.diagnostics.label)+'</div>'+button("newChat","New conversation","plus")+button("minimize","Minimise assistant","minus")+button("expand","Expand or restore","expand")+button("close","Close assistant","close")
+ $("context").innerHTML=tag("Active")+" "+esc(contextLabel(chatting()))+hint(tabs[ui.tab][0]+(reportKinds()?" · "+types[ui.kind]:""))
+ const starters=starterButtons(),list=$("messages"),old=list.scrollTop
+ list.innerHTML=conversation.map(chatContent).join("")||'<div class="welcome">'+icon("chat")+'<h2>What would you like to check?</h2>'+hint("Using authorised synthetic records for "+title(ui.scope)+".")+starters.join("")+
+  (ui.tab==="overview"?btn("ask","Retrieve project overview",{text:"Retrieve project overview data".replace("project overview","overview")}):"")+'</div>'
+ $("suggestions").innerHTML=(conversation.length?starters.slice(0,2).join(""):"")+btn("custom","New requirement",{},"","plus")+
+  (conversation.length?btn("prompts","More prompts"):"")
+ list.scrollTop=scroll?list.scrollHeight:old
+}
+function showChat(open){
+ ui.open=open
+ if(!open)document.body.classList.remove("expanded")
+ drawChat(true);save()
+ ;(open?$("question"):$("launcher")).focus()
+}
+async function ask(text){
+ if(!text.trim())return
+ if(!ui.open)showChat(true)
+ const kind=ui.kind
+ const result=await post({action:"chat",text,scope:ui.scope,report_type:kind})
+ const item=result.navigation.card||{kind:"text"}
+ if(result.navigation.audience)ui.audience=result.navigation.audience
+ item.answer=result.data.chat.at(-1).answer
+ item.question=text
+ if(item.kind==="requirements"||item.kind==="finding")item.type=extraKind
+ await attachViews(item)
+ remember(item)
+ $("question").value=""
+ await refresh(false,true)
+ $("question").focus()
+}
+async function inspectView(){
+ const c={...chatting(),question:"Inspect current view · "+tabs[ui.tab][0],tab:ui.tab}
+ if(columns[ui.tab]||ui.tab==="overview"){
+  c.kind="view";c.category=ui.tab==="daily"?ui.cadence:ui.tab
+  await attachViews(c)
+ }else if(ui.tab==="financial")c.kind="metrics"
+ else if(ui.tab==="requests")c.kind="requests"
+ else if(ui.tab==="reports"&&reportList(ui.kind,ui.scope).length){
+  c.kind="report";c.version=ui.version||reportList(ui.kind,ui.scope)[0].version
+ }else{
+  c.kind="source";c.answer=ui.tab==="audit"?auditRows().length+" recorded events":ui.tab==="org"?
+   ids().map(id=>Object.values(data.contacts[id])[0].reason).join(" "):ui.tab==="diagnostics"?data.diagnostics.method:"No report for this selection."
+ }
+ remember(c);drawChat(true)
+}

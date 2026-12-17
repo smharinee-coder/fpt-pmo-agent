@@ -1,0 +1,34 @@
+{
+  "viewer": "portfolio-pmo",
+  "routing": true,
+  "period": "2026-11",
+  "users": [
+    ["portfolio-pmo", "Portfolio PMO"],
+    ["alpha-pmo", "Alpha PMO"],
+    ["finance", "Finance Lead"],
+    ["alpha-cost", "Alpha Delivery Lead"],
+    ["beta-cost", "Beta Cost Controller"],
+    ["gamma-cost", "Gamma Delivery Lead"]
+  ],
+  "projects": [
+    ["P001", "Project Alpha", "USD"],
+    ["P002", "Project Beta", "USD"],
+    ["P003", "Project Gamma", "USD"]
+  ],
+  "access": [
+    ["portfolio-pmo", "P001"], ["portfolio-pmo", "P002"],
+    ["portfolio-pmo", "P003"], ["alpha-pmo", "P001"]
+  ],
+  "owners": [
+    ["P001", "revenue", "finance"], ["P001", "actual_cost", "alpha-cost"],
+    ["P002", "revenue", "finance"], ["P002", "actual_cost", "beta-cost"],
+    ["P003", "revenue", "finance"], ["P003", "actual_cost", "gamma-cost"]
+  ],
+  "channels": {"finance":"Outlook", "alpha-cost":"Teams", "beta-cost":"Teams", "gamma-cost":"Teams",
+               "gamma-deputy":"Teams", "dm-north":"Teams", "dm-south":"Teams", "beta-lead":"Teams"},
+  "records": [
+    {"ref":"ALP-314","source":"jira","project":"P001","field":"revenue","period":"2026-11","currency":"USD","amount":"100000.00","kind":"official","summary":"November platform support milestone"},
+    {"ref":"BET-182","source":"jira","project":"P002","field":"revenue","period":"2026-11","currency":"USD","amount":"80000.00","kind":"official","summary":"Integration sprint acceptance"},
+    {"ref":"GAM-407","source":"jira","project":"P003","field":"revenue","period":"2026-11","currency":"USD","amount":"110000.00","kind":"official","summary":"Data migration release before change order"}
+  ]
+}

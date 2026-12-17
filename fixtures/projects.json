@@ -1,0 +1,32 @@
+{
+  "P001": {
+    "unit": "Platform services",
+    "manager": "Iva Brook",
+    "delivery_manager": "dm-north",
+    "contract": "Managed service",
+    "start": "2026-01-01",
+    "planned_completion": "2027-09-30",
+    "team": "Cedar",
+    "release": "Platform patch"
+  },
+  "P002": {
+    "unit": "Integration",
+    "manager": "Tao Linden",
+    "delivery_manager": "dm-north",
+    "contract": "Time and materials",
+    "start": "2026-01-01",
+    "planned_completion": "2027-10-31",
+    "team": "Birch",
+    "release": "Interface package"
+  },
+  "P003": {
+    "unit": "Migration",
+    "manager": "Ena Marsh",
+    "delivery_manager": "dm-south",
+    "contract": "Fixed scope",
+    "start": "2026-01-01",
+    "planned_completion": "2027-11-30",
+    "team": "Elm",
+    "release": "Migration batch"
+  }
+}

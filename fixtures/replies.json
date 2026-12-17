@@ -1,0 +1,23 @@
+{
+  "beta": {
+    "ref":"TEAMS-211","channel":"Teams","project":"P002","field":"actual_cost","sender":"beta-cost","period":"2026-11","currency":"USD",
+    "text":"Hi PMO, we estimated USD 70,000 before the last invoices arrived. After reconciliation, the confirmed actual cost for November 2026 is USD 68,000. Please use the closed figure."
+  },
+  "gamma": {
+    "ref":"MAIL-312","channel":"Outlook","project":"P003","field":"revenue","sender":"finance","period":"2026-11","currency":"USD",
+    "text":"The Jira figure predates change order CO-17. The approved revenue for November 2026 is USD 120,000. I've attached the finance sign-off.",
+    "attachment":"gamma-approval.csv"
+  },
+  "partial": {
+    "ref":"TEAMS-209","channel":"Teams","project":"P002","field":"actual_cost","sender":"beta-cost","period":"2026-11","currency":"USD",
+    "text":"We estimated USD 70,000. I'm still waiting for the last invoice and cannot confirm the actual cost yet."
+  },
+  "wrong-month": {
+    "ref":"TEAMS-207","channel":"Teams","project":"P002","field":"actual_cost","sender":"beta-cost","period":"2026-12","currency":"USD",
+    "text":"The confirmed actual cost for December 2026 is USD 69,500."
+  },
+  "wrong-owner": {
+    "ref":"TEAMS-208","channel":"Teams","project":"P002","field":"actual_cost","sender":"gamma-cost","period":"2026-11","currency":"USD",
+    "text":"The confirmed actual cost for November 2026 is USD 67,000."
+  }
+}

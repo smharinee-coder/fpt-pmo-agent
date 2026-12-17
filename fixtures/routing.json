@@ -1,0 +1,33 @@
+{
+  "assessment_date": "2026-12-17",
+  "escalation_role": "Delivery Manager",
+  "roles": {
+    "effort": ["Delivery Lead"],
+    "actual_hours": ["Delivery Lead"],
+    "acceptance": ["Delivery Lead"],
+    "recovery": ["Delivery Lead"],
+    "delivery_context": ["Delivery Lead"],
+    "revenue": [
+      "Finance Business Partner"
+    ],
+    "budget_at_completion": [
+      "Finance Business Partner"
+    ],
+    "actual_cost": [
+      "Cost Controller",
+      "Delivery Lead"
+    ],
+    "planned_value": [
+      "Cost Controller",
+      "Delivery Lead"
+    ],
+    "earned_value": [
+      "Cost Controller",
+      "Delivery Lead"
+    ],
+    "actual_cost_to_date": [
+      "Cost Controller",
+      "Delivery Lead"
+    ]
+  }
+}

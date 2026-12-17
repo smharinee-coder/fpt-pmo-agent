@@ -1,0 +1,40 @@
+{
+  "period": "2026-11",
+  "reported": {
+    "P001": "Green",
+    "P002": "Green",
+    "P003": "Amber"
+  },
+  "replies": {
+    "evm-beta": {
+      "ref": "TEAMS-411",
+      "project": "P002",
+      "sender": "beta-cost",
+      "channel": "Teams",
+      "period": "2026-11",
+      "currency": "USD",
+      "field": "earned_value",
+      "text": "The confirmed earned value for November 2026 is USD 360,000."
+    },
+    "evm-wrong-month": {
+      "ref": "TEAMS-409",
+      "project": "P002",
+      "sender": "beta-cost",
+      "channel": "Teams",
+      "period": "2026-10",
+      "currency": "USD",
+      "field": "earned_value",
+      "text": "The confirmed earned value for October 2026 is USD 340,000."
+    },
+    "evm-gamma": {
+      "ref": "TEAMS-412",
+      "project": "P003",
+      "sender": "gamma-cost",
+      "channel": "Teams",
+      "period": "2026-11",
+      "currency": "USD",
+      "field": "earned_value",
+      "text": "The confirmed earned value for November 2026 is USD 470,000."
+    }
+  }
+}
