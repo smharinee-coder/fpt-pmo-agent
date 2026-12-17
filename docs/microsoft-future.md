@@ -1,3 +1,5 @@
+> **Milestone 12 update** — Follow [the signed approval requirements](AI_INTEGRATION.md) before any live pilot. These historical notes alone no longer enable CLI sign-in. The desktop CLI additionally requires the approved objective `desktop-pilot`.
+
 # Future Microsoft Copilot integration
 
 **Offline-tested with simulated responses only. The live service has not been validated.** This optional adapter is outside the standalone demonstration. No tenant access, Microsoft sign-in, credit allocation or API permissions are required for the prototype. Do not use the following instructions during the presentation. Any potential future deployment needs its own approvals and verification.

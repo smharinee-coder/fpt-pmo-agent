@@ -1,8 +1,17 @@
 # FPT PMO Information & Reporting Agent
 
-NTU ASEAN PEAK student proof of concept. **Milestone 11 · PMO workspace and contextual assistant** with synthetic records, a deterministic mock planner and simulated Teams and Outlook delivery. No Microsoft account, model runtime, network service or enterprise permission is needed for the demo. This illustrates a proposed process. No FPT approval of financial definitions, ISMS compliance or production readiness is implied.
+NTU ASEAN PEAK student proof of concept. **Milestone 13 · final student prototype** with synthetic records, a deterministic mock planner and simulated Teams and Outlook delivery. No Microsoft account, model runtime, network service or enterprise permission is needed for the demo. This illustrates a proposed process. No FPT approval of financial definitions, ISMS compliance or production readiness is implied.
+
+## Final release
+
+- **For a quick walkthrough** open [the standalone file](demo/FPT_PMO_Final_Prototype.html) in Chrome or Edge. No installation, server or internet needed. Its embedded JavaScript simulates the backend and saves changes in tab session storage where supported. Reset before presenting. OCR and Microsoft authentication are unavailable in this file.
+- **For authoritative validation** use the full Python application. Read [the technical handover](docs/HANDOVER.md) for setup and exact ZIP verification commands.
+- [Three-minute and extended presentations](docs/FINAL_DEMO.md) · [Evaluation and limits](docs/FINAL_EVALUATION.md).
+- The release ZIP is named `FPT-PMO-Final-Prototype.zip`. Older milestone notes describe earlier versions. The final guides take precedence.
 
 ## Start here
+
+See [AI integration, OCR installation and evaluation](docs/AI_INTEGRATION.md). Update the virtual environment with `.venv\Scripts\python.exe -m pip install -r requirements.txt` before launching. The default is offline. Microsoft Work IQ is gated and live inference remains unverified. For optional local English screenshot processing install `requirements-ocr.txt` on Windows and run `set PMO_OCR=windows` before launch. Use **Ask PMO Assistant → Provider & image**.
 
 Start with the [workspace guide and presentation walkthrough](docs/WORKSPACE_UI.md). The browser covers all 16 reporting contexts, delegated collection and all three report types. The earlier Milestone 6 ZIP predates this workspace.
 
@@ -34,7 +43,7 @@ Open [the local workspace](http://127.0.0.1:8000/) in Chrome or Edge. Leave CMD 
 
 The assistant uses a limited deterministic intent router. Confirm consequential decisions with the versioned controls. Refresh after another tab changes shared records. Activity times are UTC.
 
-The local server binds only to 127.0.0.1. It uses one server-selected synthetic PMO, a single process and one shared workspace across tabs. There is no enterprise authentication. Keep the server on loopback. Use synthetic text only. Each run stores local conversation and workflow history in data/dashboard. Reset switches to a fresh run and retains the old database. The CLI's data/portfolio files are separate. No Copilot client is used.
+The local server binds only to 127.0.0.1. It uses one server-selected synthetic PMO, a single process and one shared workspace across tabs. There is no enterprise authentication. Keep the server on loopback. Use synthetic text only. Each run stores local conversation and workflow history in data/dashboard. Reset switches to a fresh run and retains the old database. The CLI's data/portfolio files are separate. The default workspace makes no Copilot calls.
 
 ### Dashboard tests
 
@@ -170,7 +179,7 @@ Rejection prevents delivery. The new draft uses a higher version. Editing a draf
 - **fixtures/close.csv** contains the synthetic spreadsheet. Each extracted amount points to column E and its row number. **fixtures/replies.json** contains simulated incoming text and envelope metadata. Future messages and **fixtures/gamma-approval.csv** enter the evidence database only on explicit reply simulation.
 - **app/portfolio.py** delegates each project to the existing controlled planner, checks access to the full scope and aggregates only complete same-period, single-currency results. **app/collection.py** handles drafts, version-specific decisions, simulated delivery, reply validation and explicit conflict choices. It adds requests and replies to the existing SQLite schema for this demo. **app/workflow.py** rechecks eligibility after a response or decision. The selected value applies only to the reviewed candidate set.
 - **tests/test_portfolio.py** tests the initial and final calculations, rejection, reapproval, replay and duplicate prevention, partial or invalid messages, CSV extraction, source preservation, permission limits and reset across separate CLI invocations. Run all tests with `python -m pytest -q`.
-- **Future integration only** — the [Microsoft Copilot adapter](docs/microsoft-future.md) has been tested with simulated responses. It has never been validated against the live service. Its authentication and billing have no role in this workflow. The mock is deterministic software, with no genuine AI inference.
+- **Separate preliminary CLI** — the [Microsoft Copilot adapter](docs/microsoft-future.md) has been tested with simulated responses. It has never been validated against the live service. Its authentication and billing have no role in this workflow. The mock is deterministic software, with no genuine AI inference.
 
 ### Synthetic assumptions and decisions for FPT to confirm
 

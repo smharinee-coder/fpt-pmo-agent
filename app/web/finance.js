@@ -33,7 +33,7 @@ function financial(){
  const list=ids().map(id=>gapCards(kind,id)).join("")
  return actions(segment({margin:types.margin,evm:types.evm},kind,"kind")+openView("reports","Report history",ui.scope,kind))+
  card(title(ui.scope)+" · "+fieldCount(kind),metrics(kind,ui.scope)+comparison(kind,ui.scope),
- draftReport(kind,ui.scope),evm?"Cumulative values · "+data.margin.context.cutoff:"USD · period flows")+
+ draftReport(kind,ui.scope),evm?"Cumulative values · "+data.margin.context.cutoff+" · Calculated "+((ui.scope===portfolio?state.summary.totals:state.summary.projects[ui.scope].metrics)?.status||"pending"):"USD · period flows")+
  (evm?card("Schedule and cost performance",quadrant()+content(hint(state.summary.assumptions)),"","Reference lines at 1.0 · dot colours use the configured EVM bands"):"")+
  (list?card("Outstanding evidence",content(list)):"")+
  card("Evidence explorer",table(["Reference","Project","Field","Period","USD","Validation"],state.evidence.filter(e=>ids().includes(e.project)).map(e=>[
@@ -64,7 +64,7 @@ function reportCard(kind,id,version,compact=false){
   if(r.status==="approved")controls+=choice("release","Simulate release")
   if(!r.complete)explanation="Required information is unresolved. Final approval is blocked."
  }
- const downloads=["html","json"].map(f=>'<a class="button" download href="'+esc(reportURL(kind,id,version,f,true))+'">'+icon("download")+f.toUpperCase()+'</a>').join("")
+ const downloads=["html","json"].map(f=>'<a class="button" download="'+esc(kind+"-"+id+"-"+ui.period+"-v"+version+"."+f)+'" href="'+esc(reportURL(kind,id,version,f,true))+'">'+icon("download")+f.toUpperCase()+'</a>').join("")
  return '<div class="message-card">'+actions('<b>'+esc(title(id))+' · v'+version+'</b>'+tag(r.status)+tag(r.complete?"Complete":"Incomplete")+(r.current?"":tag("Historical")))+
  hint(types[kind]+" · "+data.margin.month+" · cutoff "+data.margin.context.cutoff+" · "+r.resolved+"/"+r.required+" covered")+ (r.text?note(r.text):"")+
  (explanation?note(explanation):"")+actions(controls+downloads+(compact?openView("reports","Open report",id,kind,"link",version):"")+

@@ -30,10 +30,10 @@ async function attachViews(c){
 }
 function chatContent(c,index){
  const active=c.period===ui.period&&(c.scope===ui.scope||c.scope===portfolio&&ui.scope===portfolio)
- const stamp=hint(contextLabel(c)+" · "+types[c.type]+(c.project&&c.project!==c.scope?" · "+title(c.project):"")+(c.version?" · v"+c.version:""))
+ const stamp=hint((c.provider||(c.question?"Local · deterministic":"Workspace"))+" · "+contextLabel(c)+" · "+types[c.type]+(c.project&&c.project!==c.scope?" · "+title(c.project):"")+(c.version?" · v"+c.version:""))
  const restore=btn("restore","Return to scope",{index},"link","back")
  const chatQuestion=c.question?'<div class="user">'+esc(c.question)+'</div>':""
- let html=stamp+(c.answer?'<p class="answer">'+esc(c.answer)+'</p>':"")
+ let html=stamp+(c.screen?'<img alt="Synthetic screenshot" style="max-width:100%" src="data:image/png;base64,'+esc(c.screen)+'">':"")+(c.answer?'<p class="answer">'+esc(c.answer)+'</p>':"")
  const newer=conversation.slice(index+1).some(other=>other.period===c.period&&other.scope===c.scope&&other.type===c.type&&
    ["requests","requirements","gaps","finding"].includes(other.kind))
  if(!active&&c.kind!=="text")html+=restore
@@ -70,12 +70,12 @@ function drawChat(scroll=false){
  $("launcher").setAttribute("aria-expanded",ui.open)
  if(!ui.open)return
  const button=(act,text,symbol)=>'<button data-act="'+act+'" aria-label="'+text+'" title="'+text+'">'+icon(symbol)+'</button>'
- $("head").innerHTML='<div><b>PMO Assistant</b>'+hint(data.diagnostics.label)+'</div>'+button("newChat","New conversation","plus")+button("minimize","Minimise assistant","minus")+button("expand","Expand or restore","expand")+button("close","Close assistant","close")
- $("context").innerHTML=tag("Active")+" "+esc(contextLabel(chatting()))+hint(tabs[ui.tab][0]+(reportKinds()?" · "+types[ui.kind]:""))
+ $("head").innerHTML='<div><b>PMO Assistant</b>'+hint(ui.live?"Microsoft · "+data.diagnostics.copilot.status:data.diagnostics.label)+'</div>'+button("newChat","New conversation","plus")+button("minimize","Minimise assistant","minus")+button("expand","Expand or restore","expand")+button("close","Close assistant","close")
+ $("context").innerHTML=tag(ui.live?"Work IQ":"Active")+" "+esc(contextLabel(chatting()))+hint(tabs[ui.tab][0]+(reportKinds()?" · "+types[ui.kind]:""))
  const starters=starterButtons(),list=$("messages"),old=list.scrollTop
  list.innerHTML=conversation.map(chatContent).join("")||'<div class="welcome">'+icon("chat")+'<h2>What would you like to check?</h2>'+hint("Using authorised synthetic records for "+title(ui.scope)+".")+starters.join("")+
   (ui.tab==="overview"?btn("ask","Retrieve project overview",{text:"Retrieve project overview data".replace("project overview","overview")}):"")+'</div>'
- $("suggestions").innerHTML=(conversation.length?starters.slice(0,2).join(""):"")+btn("custom","New requirement",{},"","plus")+
+ $("suggestions").innerHTML=(conversation.length?starters.slice(0,2).join(""):"")+btn("assistTools","Provider & image")+btn("custom","New requirement",{},"","plus")+
   (conversation.length?btn("prompts","More prompts"):"")
  list.scrollTop=scroll?list.scrollHeight:old
 }
@@ -85,10 +85,28 @@ function showChat(open){
  drawChat(true);save()
  ;(open?$("question"):$("launcher")).focus()
 }
-async function ask(text){
+async function ask(text,interpret=false){
  if(!text.trim())return
  if(!ui.open)showChat(true)
  const kind=ui.kind
+ if(ui.live||interpret||/last quarter|spent more effort|spend more effort|mixed confirmation|^interpret .* reply$|draft commentary|suggest wording/i.test(text)){
+  let item
+  try{
+   item=await api("/api/interpret",{text,scope:ui.scope,period:ui.period,revision:data.margin.revision,report:kind,provider:ui.live?"workiq":"local",synthetic:true})
+   await attachViews(item)
+  }catch(err){
+   if(ui.live){
+    remember({kind:"text",question:text,provider:"Work IQ · stopped",answer:err.message+" No local retry. Choose Provider & image to switch."})
+    await refresh(false,true)
+    return
+   }
+   throw err
+  }
+  remember({...item,question:text})
+  $("question").value=""
+  await refresh(false,true)
+  return
+ }
  const result=await post({action:"chat",text,scope:ui.scope,report_type:kind})
  const item=result.navigation.card||{kind:"text"}
  if(result.navigation.audience)ui.audience=result.navigation.audience
@@ -115,4 +133,26 @@ async function inspectView(){
    ids().map(id=>Object.values(data.contacts[id])[0].reason).join(" "):ui.tab==="diagnostics"?data.diagnostics.method:"No report for this selection."
  }
  remember(c);drawChat(true)
+}
+function assistantTools(){
+ const d=data.diagnostics
+ modal("Provider and image",hint(d.copilot.mechanism)+note(d.copilot.status)+
+  actions(btn("offline","Use local demonstration")+btn("chooseLive","Choose Work IQ"))+
+  hint("Only approved synthetic objectives may leave this computer. Delivery is simulated.")+
+  actions(btn("interpret","Interpret mixed confirmation")+btn("interpret","Draft commentary")+btn("interpret","Suggest wording for draft request"))+
+  '<h3>Local screenshot · '+esc(d.screenshot)+'</h3>'+hint("PNG or JPEG up to 3 MiB. The preview stays in this browser tab. No cloud vision.")+
+  '<label>Source view<input id="imageSource" maxlength="80" value="'+esc(tabs[ui.tab][0])+'"></label>'+
+  '<input type="file" id="imageFile" accept="image/png,image/jpeg" aria-label="Synthetic screenshot">'+
+  '<label class="checkbox"><input type="checkbox" id="fictional">I confirm this image is synthetic</label>'+
+  btn("screen","Inspect screenshot",{},"primary"))
+}
+async function screenUpload(){
+ const file=$("imageFile").files[0],source=$("imageSource").value
+ if(!$("fictional").checked||!file||file.size>3145728)throw Error("Confirm a synthetic image up to 3 MiB.")
+ const r=await fetch("/api/screen?synthetic=true&source="+encodeURIComponent(source),{method:"POST",body:file,headers:{"X-PMO":"local"}})
+ const s=await r.json()
+ if(!r.ok)throw Error(s.detail)
+ remember({kind:"text",provider:"Local image · "+s.engine,screen:s.thumbnail,question:s.source,
+ answer:(s.text||"No readable text returned.")+"\n"+(s.candidates.length?"Visible numeric candidates\n"+s.candidates.join("\n")+"\n":"")+s.limits+"\n"+s.next})
+ drawChat(true)
 }

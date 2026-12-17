@@ -1,4 +1,6 @@
 """Single-process, loopback-only UI for the synthetic portfolio. No remote clients."""
+from . import interpretation, provider, screen
+from starlette.concurrency import run_in_threadpool
 from . import periods, project_data, requirements, supplementary, orgchart, planner
 from .financial_history import scoped_replies
 from decimal import Decimal
@@ -404,6 +406,7 @@ def create_app(folder=ROOT / "data" / "dashboard"):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
     lock = RLock()
+    session = provider.Session()
     data = read_json("fixtures/portfolio.json")
 
     @app.middleware("http")
@@ -414,7 +417,7 @@ def create_app(folder=ROOT / "data" / "dashboard"):
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
         return response
 
     def access(op, period=periods.DEFAULT):
@@ -469,6 +472,53 @@ def create_app(folder=ROOT / "data" / "dashboard"):
             return supplementary.workspace(db, selected, cmd.project, revision(db, token))
         return access(mutate, cmd.period)
 
+    @app.post("/api/screen")
+    async def screenshot(request: Request, source: str, synthetic: bool = False):
+        if not synthetic or request.headers.get("content-type") not in ("image/png","image/jpeg"):
+            raise HTTPException(400,"Confirm synthetic PNG or JPEG only.")
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw)+len(chunk)>screen.LIMIT:
+                raise HTTPException(413,"Image exceeds 3 MiB.")
+            raw.extend(chunk)
+        try:
+            return await run_in_threadpool(screen.inspect, bytes(raw), source)
+        except ValueError as exc:
+            raise HTTPException(400,str(exc)) from None
+
+    @app.post("/api/interpret")
+    def interpret(cmd: interpretation.Objective):
+        def checked(fn):
+            def verify(db, token):
+                if revision(db,token)!=cmd.revision:
+                    raise ValueError("Stale proposal. Refresh before trying again.")
+                return fn(db,dict(data,period=cmd.period))
+            return access(verify,cmd.period)
+
+        def run(model):
+            return interpretation.run(model,cmd,checked)
+
+        try:
+            checked(lambda db,d: reports.projects(db,d["viewer"],cmd.scope))
+            if cmd.provider=="workiq":
+                projects = checked(lambda db,d: {p["id"]:p["name"] for p in project_data.projects(db,d["viewer"])})
+                try:
+                    interpretation.target(cmd,projects)
+                except ValueError:
+                    return dict(kind="text",tool="clarify",provider="Backend · scope check",
+                                answer="Choose one project and period. From November, use Q3 2026 for last quarter. No inference requested.")
+                result = session.run(cmd.text,run)
+                result["provider"] = "Microsoft 365 Copilot · Work IQ"
+            else:
+                result = run(interpretation.Local())
+                result["provider"] = "Local · deterministic"
+            return result
+        except planner.ProviderError as exc:
+            if cmd.provider=="workiq" and str(exc).startswith("Blocked."):
+                return dict(kind="text", status="blocked", provider="Work IQ · blocked",
+                            answer=str(exc)+" No local retry. Choose Provider & image to switch.")
+            raise HTTPException(409,str(exc)) from None
+
     @app.get("/api/workspace")
     def workspace(period: str = periods.DEFAULT):
         selected = dict(data, period=period)
@@ -491,8 +541,8 @@ def create_app(folder=ROOT / "data" / "dashboard"):
                 label="Local demonstration agent — deterministic", connection="Active · local",
                 method="FastAPI on loopback · SQLite · simulated Jira, Teams and Outlook",
                 tools=list(planner.Action.model_json_schema()["properties"]["tool"]["enum"]),
-                copilot="Separate preliminary pilot adapter. Live connection not configured or verified.",
-                screenshot="Not implemented", capabilities=list(project_data.CATEGORIES))
+                copilot=session.diagnostics(), vision="Unavailable",
+                screenshot=screen.status(), proposal_tools=interpretation.Proposal.model_json_schema()["properties"]["tool"]["enum"], capabilities=list(project_data.CATEGORIES))
             return bundle
         return access(assemble, period)
 
@@ -587,5 +637,6 @@ def create_app(folder=ROOT / "data" / "dashboard"):
 
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run(create_app(), host="127.0.0.1", port=8000)
+    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("PMO_PORT","8000")))

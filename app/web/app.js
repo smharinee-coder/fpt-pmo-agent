@@ -16,7 +16,8 @@ function render(scroll=false){
  $("period").value=ui.period
  $("profile").textContent=person(data.margin.viewer).split(" ").map(x=>x[0]).join("")
  $("connection").innerHTML='<i></i>Local agent'
- $("connection").title=data.diagnostics.label
+ if(ui.live)$("connection").textContent="Work IQ · "+(data.diagnostics.copilot.status.startsWith("Verified")?"Verified":"Check status")
+ $("connection").title=ui.live?data.diagnostics.copilot.status:data.diagnostics.label
  $("bell").innerHTML=icon("bell")+(notifications().length?'<sup>'+notifications().length+'</sup>':"")
  const back=ui.scope!==portfolio?btn("portfolio","Portfolio",{},"link","back"):""
  const tools=ui.tab==="overview"?draftReport("margin",ui.scope):ui.tab==="reports"?btn("refresh","Refresh"):openView("reports","Reports",ui.scope,ui.kind)
@@ -37,7 +38,7 @@ async function loadViews(){
 async function refresh(restart=false,scroll=false){
  const next=await api("/api/workspace?period="+ui.period)
  if(restart||data&&next.margin.token.split("_")[0]!==data.margin.token.split("_")[0]){
-  conversation=[];ui.version=null;ui.open=false;$("question").value=""
+  conversation=[];ui.version=null;ui.open=false;ui.live=false;$("question").value=""
   $("messages").replaceChildren()
   document.body.classList.remove("expanded")
  }
@@ -118,6 +119,11 @@ async function handle(b){
    Object.assign(ui,{tab:"overview",scope:portfolio,kind:"margin",period:calendar.default,audience:"pmo"})
    views={};filters={};search="";$("search").value="";await refresh(true)
   })
+  case "assistTools":return assistantTools()
+  case "screen":return screenUpload()
+  case "interpret":return ask(b.textContent,true)
+  case "offline":ui.live=false;render();return
+  case "chooseLive":return modal("Choose Microsoft Work IQ?",note("Only authorised synthetic objectives. Interactive sign-in may be required and usage may consume credits. No automatic fallback."),"Use Work IQ",()=>{ui.live=true;render()})
   case "ask":return ask(p.text)
   case "report":return reportStep(p)
   case "draft":return financialStep(p.kind,p.id,{action:"draft",field:p.field},"Draft saved")
@@ -158,7 +164,7 @@ document.addEventListener("change",e=>{
  if(busy){render();return}
  run(async()=>{
   if(el.id==="Project")return navigate(ui.tab,el.value,ui.kind)
-  if(el.id==="period")return setPeriod(el.value)
+  if(el.id==="period"){$("workspace").scrollTop=0;return setPeriod(el.value)}
   if(el.id==="Version")ui.version=Number(el.value)
   else if(el.id==="Audience")ui.audience=el.value
   else filters[el.id]=el.value
@@ -167,7 +173,7 @@ document.addEventListener("change",e=>{
 })
 $("search").oninput=e=>{
  if(!data||busy)return
- search=e.target.value.toLowerCase().trim();ui.tab="overview";ui.scope=portfolio;ui.kind="margin";filters={};render()
+ search=e.target.value.toLowerCase().trim();$("workspace").scrollTop=0;ui.tab="overview";ui.scope=portfolio;ui.kind="margin";filters={};render()
 }
 $("launcher").onclick=()=>{if(data)showChat(true)}
 $("launcher").innerHTML=icon("chat")+"Ask PMO Assistant"
@@ -187,7 +193,7 @@ run(async()=>{
  $("period").innerHTML=calendar.periods.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.label)+'</option>').join("")
  const saved=JSON.parse(sessionStorage.getItem("workspace11")||"null")
  ui.period=calendar.default
- if(saved){Object.assign(ui,saved.ui);conversation=saved.conversation}
+ if(saved){Object.assign(ui,saved.ui);ui.live=false;conversation=saved.conversation}
  const prior=saved?.token
  await refresh(false,true)
  if(prior&&prior!==data.margin.token.split("_")[0]){conversation=[];showChat(false)}

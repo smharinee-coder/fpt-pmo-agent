@@ -227,4 +227,9 @@ def main():
 
 
 if __name__ == "__main__":
+    from .provider import approval
+    try:
+        approval("desktop-pilot")
+    except ProviderError as error:
+        raise SystemExit(str(error))
     main()

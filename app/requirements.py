@@ -169,8 +169,14 @@ def inspect(db, data, project, topic, categories=()):
         result.reason = "Include a sign-off reference if relevant to this reporting objective."
         result.unknown = "Absence here establishes neither rejection nor absence elsewhere."
         if docs and all(r["status"] == "available" for r in docs):
-            result.existing = Answer(kind="reference", value=", ".join(r["document_ref"] for r in docs))
+            references = [r["document_ref"] for r in docs]
+            summary = ", ".join(references)
             result.observed = "Acceptance references available in the register. Metadata only."
+            if len(summary) > 400:
+                result.observed += f" Showing the latest of {len(references)} references. All references are listed under sources."
+                summary = references[-1]
+                result.refs = list(dict.fromkeys(result.refs + references))
+            result.existing = Answer(kind="reference", value=summary)
             result.unknown = "Document contents have not been interpreted."
         else:
             result.observed = "Customer acceptance absent from inspected sources for at least one month."
