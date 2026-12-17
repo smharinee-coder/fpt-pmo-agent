@@ -1,0 +1,23 @@
+{
+  "viewer": "pmo",
+  "project": "P001",
+  "period": "2026-11",
+  "users": [["pmo", "Demo PMO"], ["finance", "Finance lead"], ["delivery", "Delivery lead"]],
+  "projects": [["P001", "Project Alpha", "USD"]],
+  "access": [["pmo", "P001"]],
+  "owners": [["P001", "revenue", "finance"], ["P001", "actual_cost", "delivery"]],
+  "records": [
+    {
+      "ref": "JIRA-1", "source": "jira", "project": "P001", "period": "2026-11",
+      "field": "revenue", "amount": "100000.00", "currency": "USD", "kind": "official"
+    },
+    {
+      "ref": "SHEET-1!B2", "source": "document", "project": "P001", "period": "2026-11",
+      "field": "revenue", "amount": "105000.00", "currency": "USD", "kind": "confirmed", "owner": "finance"
+    },
+    {
+      "ref": "SHEET-1!C2", "source": "document", "project": "P001", "period": "2026-11",
+      "field": "actual_cost", "amount": "80000.00", "currency": "USD", "kind": "estimate", "owner": "delivery"
+    }
+  ]
+}

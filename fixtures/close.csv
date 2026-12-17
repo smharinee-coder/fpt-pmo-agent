@@ -1,0 +1,6 @@
+project,period,field,currency,amount,kind,owner,note
+P001,2026-11,actual_cost,USD,76000.00,confirmed,alpha-cost,Reconciled timesheets and hosting charges
+P002,2026-11,actual_cost,USD,70000.00,estimate,beta-cost,Forecast pending contractor invoices
+P002,2026-10,actual_cost,USD,64200.00,confirmed,beta-cost,Previous close retained for comparison
+P003,2026-11,actual_cost,USD,108000.00,confirmed,gamma-cost,Migration labour and service costs
+P003,2026-11,revenue,USD,120000.00,confirmed,finance,Includes change order CO-17

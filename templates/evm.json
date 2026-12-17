@@ -1,0 +1,20 @@
+{
+  "calculation": "evm_v1",
+  "description": "Cumulative EVM through month end. Student demonstration assumptions only. Thresholds have no FPT approval.",
+  "fields": {
+    "budget_at_completion": [
+      "confirmed"
+    ],
+    "planned_value": [
+      "confirmed"
+    ],
+    "earned_value": [
+      "confirmed"
+    ],
+    "actual_cost_to_date": [
+      "confirmed"
+    ]
+  },
+  "green": "0.95",
+  "amber": "0.85"
+}

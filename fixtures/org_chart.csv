@@ -1,0 +1,11 @@
+id,name,role,unit,projects,reports_to,status,delegate
+portfolio-pmo,Mira Pine,PMO Lead,Portfolio,P001|P002|P003,,active,
+alpha-pmo,Arin Flint,Account PMO,North,P001,portfolio-pmo,active,
+finance,Lena Dawn,Finance Business Partner,Finance,P001|P002|P003,portfolio-pmo,active,
+dm-north,Kai Snow,Delivery Manager,North,P001|P002,portfolio-pmo,active,
+dm-south,Uma Reed,Delivery Manager,South,P003,portfolio-pmo,active,
+alpha-cost,Bo Lake,Delivery Lead,North,P001,dm-north,active,
+beta-cost,Jo Field,Cost Controller,North,P002,dm-north,active,
+beta-lead,Ava Birch,Delivery Lead,North,P002,dm-north,active,
+gamma-cost,Sol Fern,Delivery Lead,South,P003,dm-south,leave until 2026-12-28,gamma-deputy
+gamma-deputy,Rin Clay,Deputy Delivery Lead,South,P003,dm-south,active,

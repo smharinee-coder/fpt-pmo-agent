@@ -1,0 +1,41 @@
+{
+  "record": {
+    "ref": "GAM-AC-455",
+    "project": "P003",
+    "field": "actual_cost_to_date",
+    "owner": "gamma-cost",
+    "period": "2026-11",
+    "source": "document",
+    "kind": "confirmed",
+    "currency": "USD",
+    "amount": "455000.00"
+  },
+  "replies": {
+    "gamma-partial": {
+      "channel": "Teams",
+      "project": "P003",
+      "period": "2026-11",
+      "currency": "USD",
+      "sender": "gamma-deputy",
+      "fields": [
+        "earned_value",
+        "actual_cost_to_date"
+      ],
+      "ref": "TEAMS-611",
+      "text": "The confirmed earned value for November 2026 is USD 470,000."
+    },
+    "gamma-complete": {
+      "channel": "Teams",
+      "project": "P003",
+      "period": "2026-11",
+      "currency": "USD",
+      "sender": "gamma-deputy",
+      "fields": [
+        "earned_value",
+        "actual_cost_to_date"
+      ],
+      "ref": "TEAMS-612",
+      "text": "The confirmed earned value for November 2026 is USD 470,000. The confirmed actual cost to date for November 2026 is USD 520,000. The original Jira view contained logged effort but insufficient confirmed financial information."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": "comprehensive_v1",
+  "mandatory": ["overview","milestones","tickets","worklogs","margin","evm","required_context"],
+  "optional": ["quality","risks","optional_context"],
+  "limitations": [
+    "Synthetic records and simulated communications.",
+    "PMO acceptance of a reported explanation does not verify causation.",
+    "Document references identify records only. Contents were not parsed.",
+    "No financial cost was derived from hours."
+  ]
+}

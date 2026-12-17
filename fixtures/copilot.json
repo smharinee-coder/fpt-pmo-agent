@@ -1,0 +1,9 @@
+{
+  "request": "Could you work out profitability for Project Alpha in November 2026?",
+  "ambiguous": "Can I have the margin for Project Alpha?",
+  "message": {
+    "ref": "MSG-1", "project": "P001", "owner": "delivery",
+    "period": "2026-11", "currency": "USD",
+    "text": "We originally estimated USD 80000.00 for November. After reconciliation, the confirmed actual cost was USD 78000.00."
+  }
+}
