@@ -4,48 +4,103 @@ function filter(key,values){
 }
 const match=(key,value)=>!filters[key]||filters[key]===value
 const progress=(n,d)=>'<progress aria-label="Progress" value="'+Number(n)+'" max="'+Number(d)+'"></progress>'
-function observations(id){
- const x=data.extra[id], notes=[]
- for(const k of ["margin","evm"]){
-  const p=data[k].summary.projects[id]
-  for(const [field,issue] of Object.entries(p.gaps))notes.push([k,field,issue])
+const reviewNeeded="Needs PMO review",reviewClear="No PMO review required"
+function reviewFor(id){
+ const work=[],states=new Set()
+ const add=(kind,subject,action,body="",waiting=false,tab="requests")=>{
+  work.push({kind,subject,action,body,waiting,tab})
+  if(waiting)states.add("awaiting response")
  }
- const waiting=[...data.margin.requests,...data.evm.requests,...x.requests].filter(r=>r.project===id&&r.status==="sent").length
- return {notes,waiting,review:x.requirements.filter(r=>r.status==="awaiting_pmo_acceptance").length,
-  required:x.readiness.required-x.readiness.accepted, rec:x.readiness.recommendations}
+ for(const kind of ["margin","evm"]){
+  const s=data[kind],p=s.summary.projects[id],reqs=requestsFor(kind,id)
+  const active=reqs.filter(r=>["draft","approved","sent"].includes(r.status))
+  const groups=new Map()
+  for(const [field,issue] of Object.entries(p.gaps)){
+   states.add(["missing","stale"].includes(issue)?"gap":issue)
+   const req=active.find(r=>r.fields.includes(field))
+   const key=req||p.routing[field]?.acting_contact||field
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(field)
+  }
+  for(const r of active)if(!groups.has(r))groups.set(r,r.fields)
+  for(const [key,keys] of groups){
+   const r=typeof key==="object"?key:null
+   const action=r?requestStatus(r):p.state==="awaiting_conflict_resolution"?"Review conflict":"Review gaps"
+   const body=keys.map(f=>'<b>'+esc(fields[f])+'</b>'+gapDetail(p,f)).join("")
+   add(kind,keys.map(f=>fields[f]).join(" + "),action,body,r?.status==="sent")
+  }
+  const verified=s.required_fields.every(f=>p.values[f]!=null&&p.field_status?.[f]==="resolved")
+  if(!groups.size&&(!verified||!["metrics_ready","complete"].includes(p.state)||!p.metrics))
+   add(kind,"Information unverified","Inspect evidence","",false,"financial")
+ }
+ const x=data.extra[id]
+ for(const q of x.requirements){
+  if(q.status==="accepted")continue
+  if(q.status==="awaiting_pmo_acceptance")states.add("awaiting acceptance")
+  if(q.status==="missing")states.add("gap")
+  const waiting=q.status==="awaiting_response"
+  add(extraKind,q.title,waiting?"Awaiting response":q.status==="awaiting_pmo_acceptance"?"Review evidence":"Review requirement",
+   hint(issueLabel(q.status)+" · "+label(q.classification)),waiting)
+ }
+ if(x.readiness.required>x.readiness.accepted&&!work.some(row=>row.kind===extraKind))
+  add(extraKind,"Unresolved requirement","Review evidence")
+ for(const k of Object.keys(types)){
+  for(const r of reportList(k,id))if(r.current&&["draft","reviewed"].includes(r.status))
+   add(k,"Report v"+r.version,r.status==="draft"?"Review report":r.complete?"Final decision":"Inspect gaps","",false,"reports")
+ }
+ const overview=data.overview[id],reported=overview.records[0]?.reported_status
+ const calculated=data.evm.summary.projects[id].calculated_status
+ const known=health=>["Green","Amber","Red"].includes(health)
+ if(overview.availability!=="available"||!known(reported))
+  add("evm","Project information unverified","Inspect sources","",false,"daily")
+ if(!known(calculated)&&!work.some(row=>row.kind==="evm"))
+  add("evm","Calculation unverified","Inspect evidence","",false,"financial")
+ states.add(work.length?"review":"clear")
+ return {work,states}
 }
 function overview(){
  const rows=[],pending=[]
+ const toolbar=actions(filter("Health",allIds().map(id=>data.overview[id].records[0]?.reported_status).filter(Boolean))+
+  pick("Information",[["","All review states"],["review",reviewNeeded],["clear",reviewClear],["gap","Missing / outdated"],
+   ["conflict","Conflict"],["awaiting response","Awaiting response"],["awaiting acceptance","Awaiting acceptance"]],filters.Information))
  for(const id of ids()){
-  const p=data.overview[id].records[0],o=observations(id)
+  const p=data.overview[id].records[0]||{name:title(id)},e=data.evm.summary.projects[id]
   if(![p.name,p.manager,p.unit,id].join(" ").toLowerCase().includes(search)||!match("Health",p.reported_status))continue
-  const states=o.notes.map(n=>n[2])
-  if(o.waiting)states.push("awaiting response")
-  if(o.review)states.push("awaiting acceptance")
-  if(o.required)states.push("required context")
-  if(!states.length)states.push("ready")
-  if(o.rec)states.push("recommended")
-  if(filters.Information&&!states.includes(filters.Information))continue
-  const state=join([...new Set(states)].map(x=>tag(x)))
-  rows.push([projectButton(id)+hint(id+" · "+p.unit),esc(p.manager),tag(p.reported_status),
-    '<b>'+p.progress_pct+'%</b>'+progress(p.progress_pct,100),
-    '<b>'+fieldCount("margin",id)+'</b>'+hint("Margin")+hint("EVM · "+fieldCount("evm",id)),
-    '<div class="badges">'+state+'</div>'+hint((o.notes.length+o.required)+" required gaps · "+o.rec+" suggested"),
-    esc(p.updated.slice(0,10))+hint(p.updated.slice(11,16)+" UTC")])
-  for(const [kind,f,issue] of o.notes)pending.push('<div class="item">'+icon(issue==="conflict"?"warn":issue==="stale"?"time":"request")+
-   '<div><b>'+esc(fields[f])+'</b>'+hint(p.name+" · "+kind.toUpperCase())+'</div>'+tag(issue)+openView("requests","Review",id,kind)+'</div>')
-  if(o.required||o.review)pending.push('<div class="item">'+icon("inbox")+'<div>Supplementary information'+hint(p.name)+'</div>'+openView("requests","Review",id,"comprehensive")+'</div>')
+  const {work,states}=reviewFor(id)
+  if(filters.Information&&!states.has(filters.Information))continue
+  const categories=[]
+  if(states.has("conflict"))categories.push("Conflict")
+  if(states.has("gap"))categories.push("Missing / outdated")
+  if(states.has("awaiting acceptance"))categories.push("Awaiting acceptance")
+  const review=work.length?reviewNeeded:reviewClear
+  const waiting=states.has("awaiting response")
+  const operational=waiting?hint(work.every(x=>x.waiting)?"Awaiting response · no action now":"Awaiting response"):""
+  const health=e.calculated_status||"Unverified"
+  rows.push([projectButton(id)+hint(id+" · "+(p.manager||"Unassigned")),
+   '<span class="review '+(work.length?"needs":"clear")+'">'+review+'</span>'+operational,
+   categories.map(c=>'<div class="'+(c==="Conflict"?"conflict":"")+'">'+c+'</div>').join("")||
+    (work.length?"Review pending":"None"),
+   tag(p.reported_status||"Unverified"),tag(health),esc(e.metrics?.spi??"—"),esc(e.metrics?.cpi??"—")])
+  for(const task of work){
+   const meta=title(id)+" · "+shortKind(task.kind)
+   const name=esc(task.subject)
+   const detail=task.body?'<details><summary>'+name+'</summary>'+task.body+'</details>':'<b>'+name+'</b>'
+   pending.push({waiting:task.waiting,html:'<div class="item follow">'+icon(task.waiting?"time":task.action==="Review conflict"?"warn":"request")+
+    '<div>'+detail+hint(meta)+'</div>'+openView(task.tab,task.action,id,task.kind)+'</div>'})
+  }
  }
- const toolbar=actions(filter("Health",allIds().map(id=>data.overview[id].records[0].reported_status))+filter("Information",["ready","missing","stale","conflict","required context","recommended","awaiting response","awaiting acceptance"]))
- const readiness=["margin","evm"].map(k=>{
-  const count=fieldCount(k), [n,d]=count.split(" ")[0].split("/")
-  return '<div class="meter">'+actions('<b>'+types[k]+'</b><strong>'+count+'</strong>')+progress(n,d)+'</div>'
- }).join("")
- const extra=ids().reduce((a,id)=>{const r=data.extra[id].readiness;return [a[0]+r.accepted,a[1]+r.required,a[2]+r.recommendations]},[0,0,0])
- return card(ui.scope===portfolio?"Projects · "+rows.length:"Project details",table(["Project / Unit","Project manager","PM status","Delivery","Readiness","Information status","Updated"],rows,"overview"),toolbar)+
- '<div class="split">'+card("Required follow-ups",pending.join("")||empty("Up to date","No outstanding required items."),openView("requests","All requests"))+
- card("Reporting readiness",content(readiness+actions("<b>Required context</b>"+tag(extra[1]?extra[0]+"/"+extra[1]+" accepted":"None required"))+hint(extra[2]+" optional recommendations")+openView("financial","Financial information")),"","Validated inputs · "+title(ui.scope))+'</div>'+
- (ui.scope!==portfolio?card("Supporting evidence",content(keyValues(data.overview[ui.scope].records[0])+openView("documents","Supporting documents")+openView("org","Inspect owners")))+supplementPanel(ui.scope):"")
+ if(ui.scope===portfolio&&!search&&!filters.Health&&!filters.Information){
+  for(const k of Object.keys(types))for(const r of reportList(k,portfolio))
+   if(r.current&&["draft","reviewed"].includes(r.status))pending.push({waiting:false,html:'<div class="item">'+icon("report")+
+    '<div>Portfolio · '+esc(shortKind(k))+' report v'+r.version+'</div>'+openView("reports","Review report",portfolio,k)+'</div>'})
+ }
+ const tableView=table(["Project","PMO Review Status","Outstanding information","Reported health","Calculated health","SPI","CPI"],rows,"overview")
+ const tools=actions(openView("requests","Margin",ui.scope,"margin")+openView("requests","EVM",ui.scope,"evm")+openView("requests","Supplementary",ui.scope,extraKind))
+ const follow=waiting=>pending.filter(t=>t.waiting===waiting).map(t=>t.html).join("")
+ return card(ui.scope===portfolio?"Projects · "+rows.length:"Project details",tableView,toolbar)+
+  (rows.length?card("PMO actions",follow(false)||empty("No immediate action","Check Information Requests for the collection history."),tools)+
+   (follow(true)?card("Awaiting response",follow(true)):""):"")+
+  (ui.scope===portfolio?"":actions(openView("documents","Supporting documents")+openView("org","Inspect owners")+openView("financial","Financial information")))
 }
 function keyValues(obj){
  return '<dl>'+Object.entries(obj).map(([key,value])=>'<dt>'+esc(label(key))+'</dt><dd>'+esc(value==null?"—":typeof value==="object"?JSON.stringify(value):value)+'</dd>').join("")+'</dl>'
@@ -74,6 +129,7 @@ function categoryView(){
  const rows=result.map(r=>[projectButton(r.project),...cols.map(k=>{
   const v=r[k]
   if(k==="status"||k==="reported_health"||k==="severity")return tag(v)
+  if(k==="month")return esc(shortPeriod(v))
   if(k==="variance")return signed(v)
   if(Array.isArray(v))return esc(v.join(", ")||"—")
   if(k==="document")return esc(label(v))+(r.optional?hint("Optional"):"")
@@ -114,7 +170,8 @@ function audit(limit){
 }
 function diagnostics(){
  const d=data.diagnostics
- return card("Agent connection",content(keyValues({provider:ui.live?"Microsoft 365 Copilot":d.label,local_provider:d.provider,connection:ui.live?d.copilot.status:d.connection,method:d.method,
+ const controls=d.provider==="Browser simulation"?"":actions(btn("offline","Use local demonstration")+btn("chooseLive","Choose Work IQ"))
+ return card("Agent connection",controls+content(keyValues({provider:ui.live?"Microsoft 365 Copilot":d.label,local_provider:d.provider,connection:ui.live?d.copilot.status:d.connection,method:d.method,
   ...d.copilot,vision:d.vision,local_OCR:d.screenshot,permitted_proposals:d.proposal_tools.join(", "),available_views:d.capabilities.join(", "),tools:d.tools.join(", ")})),tag(ui.live?d.copilot.status:"Active"))+
  card("Session errors",content(errors.map(note).join("")||hint("No recorded errors in this browser session.")))+audit(12)
 }

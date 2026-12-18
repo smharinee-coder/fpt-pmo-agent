@@ -1,4 +1,4 @@
-# FPT PMO Workspace · Milestone 11
+# FPT PMO Workspace · Milestone 15
 
 ## Launch and reset
 
@@ -19,6 +19,57 @@ cd /d "%USERPROFILE%\Downloads\FPT PMO Agent"
 
 Open [the workspace](http://127.0.0.1:8000/) in Chrome or Edge. Stop with Ctrl+C. Keep the service on loopback. Choose **Reset demo** in the navigation and confirm before a rehearsal. This starts a fresh shared run across all periods and archives the previous local database. No manual database edits are needed. Use one tab for the presentation.
 
+## Milestone 15 conversation walkthrough
+
+Open **Ask PMO Assistant**. The navy bubble is your message. The pale response shows the provider and subject. A vertical rule marks a workspace event. The dashboard selection can differ from a question's scope. Look for **Follow-ups** above the transcript. Use **Return to scope** to work on an earlier card.
+
+1. Ask **Show Beta's Q3 worklogs.** Expect [2,112 actual hours against 1,920 planned](screenshots/m15-summary.png).
+2. Ask **How did you calculate that?** The [expanded calculation](screenshots/m15-details.png) shows 192 extra hours and 10%. Tab to any disclosure and press Enter or Space. Ask **Show supporting evidence** for monthly source identifiers.
+3. Ask **Why?** The worklogs establish the variance. Its cause needs confirmation. Ask **Who should I ask?** to see the authorised delivery lead.
+4. Ask **Draft a message.** This switches to the relevant selection if needed. It creates an optional clarification if the recommendation is new and prepares a [draft for review](screenshots/m15-request.png). Inspect routing and the full message. Edit, reject or approve. Approval alone leaves the message undelivered.
+5. Confirm **Simulate delivery**, choose **Effort** in the synthetic inbox, then ask **Show the latest response**. The PMO must accept qualitative evidence. An instruction-like reply is excluded and the request stays open.
+6. Choose **New conversation** to clear tab history while keeping business records. **Reset demo** starts a fresh run. The standalone file resets only its simulated session.
+
+### Intent and data boundaries
+
+The local planner classifies summary, details, calculation, meaning, sources, cause, owner, next action, availability, outstanding items, comparisons, draft, latest response and recap. For example, try **Compare with Alpha** or **Compare with the previous quarter**. A comparison shows each period's totals, with no duration adjustment. Recaps cover the current selection. Specify one subject per turn. Use the selectors when names or dates are unclear.
+
+The full app posts the question alone to `/api/followup` with the task discriminator. The model adapter returns a validated intent. Standard questions still use the existing chat and interpretation routes. The offline build embeds the same intent patterns. Neither version runs an LLM by default. Optional Work IQ retains its separate gated interpretation path. The direct file has no OCR or Microsoft connection and uses simulated data, approvals and delivery.
+
+`app/web/dialogue.js` tracks the selected origin, discussed scope, reporting period, topic, intent, references, pending requirement identifiers and relevant request or report context in tab session storage. Changes of selection clear the active pointer. Old messages remain snapshots. Follow-ups read fresh workspace and project views. Browser memory does not confer permissions. The Python controllers validate revisions, owner routing, decisions and release. The standalone simulation cannot enforce production security. Imported text is evidence only.
+
+Run `.venv\Scripts\python.exe -m pytest -q tests\test_conversation.py` with Playwright and Chrome or Edge installed. Set `PMO_CHAT_CAPTURES=1` to regenerate the three screenshots.
+
+### Milestone 15 file map
+
+| Area | Files |
+| --- | --- |
+| Structured intent and HTTP endpoint | `app/planner.py`, `app/dashboard.py` |
+| Conversation and display | `app/web/dialogue.js`, `app/web/assistant.js`, `app/web/app.js`, `app/web/index.html`, `app/web/app.css` |
+| Review controls and custom requests | `app/web/collection.js`, `app/web/forms.js` |
+| Standalone build and file list | `standalone.js`, `build_demo.py`, `demo/FPT_PMO_Final_Prototype.html`, `verify_final.py` |
+| Browser journeys | `tests/test_conversation.py` |
+| Guide and captures | `README.md`, `docs/WORKSPACE_UI.md`, `docs/screenshots/m15-summary.png`, `docs/screenshots/m15-details.png`, `docs/screenshots/m15-request.png` |
+
+For a separate local preview in the existing environment, run this in Command Prompt when port 8015 is free. It uses its own demo folder and leaves the normal dashboard run untouched.
+
+```bat
+cd /d "%USERPROFILE%\Downloads\FPT PMO Agent"
+.venv\Scripts\python.exe -c "from app.dashboard import create_app,ROOT; import uvicorn; uvicorn.run(create_app(ROOT/'data'/'milestone15'),host='127.0.0.1',port=8015)"
+```
+
+Visit [the isolated preview](http://127.0.0.1:8015/). Optional Windows OCR needs the extra dependencies and `set PMO_OCR=windows` before launching.
+
+## Milestone 14 review guide
+
+The [previous overview](screenshots/m14-before.png) showed completeness and additional context. The [revised overview](screenshots/m14-after.png) separates reported and calculated health from PMO Review Status. Green can still mean follow-up is needed. A calculated Red result can have fully reviewed information.
+
+- **Needs PMO review** covers outstanding evidence, requests, unverified inputs, supplementary decisions and current project reports awaiting review or approval. **No PMO review required** means no open item was found and inputs were verified. Portfolio decisions appear in PMO actions separately.
+- A sent request stays unresolved. **Awaiting response** separates it from immediate decisions. An optional suggestion alone does not trigger review. Once the PMO creates a requirement, open collection work is tracked.
+- Expand a financial action to distinguish missing evidence from an older source. The combined filter is **Missing / outdated**. Conflicting figures retain a separate category.
+- Hover, focus or select an [information icon](screenshots/m14-help.png) for definitions. Escape dismisses it. [Request cards](screenshots/m14-request.png) show category, period and channel with the recipient on a separate line.
+- Readiness is available in Financial Information and reports. Supplementary collection remains under Information Requests. In the full app use Tools & image for screenshots and Agent Connections and Diagnostics for provider selection.
+
 ## Navigate the workspace
 
 The top bar selects All projects or an authorised project. Search filters the portfolio. The bell lists local workflow items for the selection. The period list comes from `/api/periods`. It includes January through November, four quarters and the year. November 2026 is the default. Q4 is quarter-to-date and 2026 is year-to-date, both through 30 November. A change of period loads that period's data and history.
@@ -33,7 +84,7 @@ Use the menu to collapse the sidebar or open it on mobile. Wide tables scroll ho
 
 ### November margin
 
-1. Show the [portfolio overview](screenshots/overview.png) at **4/6**. Select Beta. Open the assistant and choose **Identify missing information**. Inspect the stale cost evidence and recipient.
+1. Show the [portfolio overview](screenshots/m14-after.png), then open Financial Information → Margin to verify **4/6**. Select Beta. Open the assistant and choose **Identify missing information**. Inspect the stale cost evidence and recipient.
 2. Draft the request. Edit if needed, approve the exact version, then separately confirm **Simulate delivery**. Choose **Partial reply** to show why the gap stays open. Choose **Confirmed cost** and inspect TEAMS-211. The portfolio now has **5/6**.
 3. Select Gamma. Identify missing information, draft, approve and simulate delivery. Choose **Finance clarification** with CSV. Compare both alternatives. Select USD 120,000 and explain how MAIL-312 supports the change order. The PMO makes this decision.
 4. Choose All projects and Financial Information. Show **6/6**, USD 300,000 revenue, USD 252,000 cost and **16.00%** weighted margin. Draft the report. Open Management Reports, record review and confirm final approval. Download HTML or JSON. Release is simulated.

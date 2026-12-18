@@ -20,7 +20,7 @@ const btn=(act,label,props={},cls="",symbol="")=>'<button type="button" class="'
 const label=x=>String(x).replaceAll("_"," ").replace(/^./,a=>a.toUpperCase());
 const pick=(id,options,value)=>'<select id="'+id+'" aria-label="'+id+'">'+options.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select>';
 const empty=(title,description,extra="")=>'<div class="empty"><h3>'+esc(title)+'</h3>'+esc(description)+'<br>'+extra+'</div>';
-const card=(title,inside,tools="",subtitle="")=>'<section class="card"><div class="title"><div><h2>'+esc(title)+'</h2>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'</div><div class="actions">'+tools+'</div></div>'+inside+'</section>';
+const card=(title,inside,tools="",subtitle="")=>'<section class="card"><div class="title"><div><h2>'+esc(title)+helpFor(title)+'</h2>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'</div><div class="actions">'+tools+'</div></div>'+inside+'</section>';
 const content=x=>'<div class="content">'+x+'</div>';
 const actions=x=>'<div class="actions">'+x+'</div>';
 Object.assign(paths,{
@@ -46,7 +46,7 @@ const portfolio="portfolio"
 const ui={scope:portfolio,tab:"overview",kind:"margin",period:null,version:null,audience:"pmo",cadence:"daily",open:false}
 let data,calendar,views={},busy=false,conversation=[],errors=[],timer,search="",filters={}
 const statusColor=x=>/^(green|resolved|ready|accepted|approved|released|completed|available|closed|active)$/i.test(x)?"good":/^(red|high|conflict|blocked|rejected|overdue|excluded|absent_from_inspected_sources)/i.test(x)?"bad":/amber|missing|stale|awaiting|incomplete|not_yet|pending|clarification|partial|incorrect|unauthorised/i.test(x)?"warn":""
-const tag=(x,cls=statusColor(x))=>'<span class="tag '+cls+'">'+esc(label(x))+'</span>'
+const tag=(x,cls=statusColor(x))=>'<span class="tag '+cls+'">'+esc(issueLabel(x))+'</span>'
 const num=(x,d=0)=>x==null?"—":Number(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})
 const money=x=>num(x,2), pct=x=>x==null?"—":num(x,2)+"%"
 const signed=x=>x==null?"—":(x>0?"+":"")+num(x)
@@ -62,14 +62,105 @@ const hint=x=>'<small>'+esc(x)+'</small>'
 const note=x=>'<p class="note">'+esc(x)+'</p>'
 const refList=refs=>refs?.length?'<details><summary>Sources ('+refs.length+')</summary>'+refs.map(hint).join("")+'</details>':""
 const details=(text,body,open=false)=>'<details '+(open?"open":"")+'><summary>'+esc(text)+'</summary>'+body+'</details>'
-const table=(columns,rows,cls="")=>rows.length?'<div class="scroll" tabindex="0"><table class="'+cls+'"><thead><tr>'+columns.map(c=>'<th scope="col">'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':empty("No matching records","Check the selected period or filters.")
+const table=(columns,rows,cls="")=>rows.length?'<div class="scroll" tabindex="0"><table class="'+cls+'"><thead><tr>'+columns.map(c=>'<th scope="col">'+esc(c)+helpFor(c)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':empty("No matching records","Check the selected period or filters.")
 const segment=(entries,active,act)=>'<div class="segment">'+Object.entries(entries).map(([id,name])=>btn(act,name,{id},id===active?"chosen":"")).join("")+'</div>'
-const strip=items=>'<div class="strip">'+items.map(([k,v])=>'<div>'+hint(k)+'<strong>'+esc(v)+'</strong></div>').join("")+'</div>'
+const strip=items=>'<div class="strip">'+items.map(([k,v])=>'<div><small>'+esc(k)+helpFor(k)+'</small><strong>'+esc(v)+'</strong></div>').join("")+'</div>'
 const fieldCount=(kind,scope=ui.scope)=>{
  const state=data[kind], p=state.summary.projects[scope]
  return (p?Object.keys(p.values).length+"/"+state.required_fields.length:state.summary.resolved+"/"+state.summary.required)+" fields"
 }
 const reportURL=(kind,id,v,fmt,download=false)=>"/api/report/"+encodeURIComponent(scopeKey(kind,id))+"/"+v+"?"+new URLSearchParams({run:data.margin.token,period:ui.period,audience:ui.audience,format:fmt,download})
+
+// Definitions are attached to headings, never repeated down a column.
+const definitions={
+ "Evidence recommendation":"Illustrative deterministic advice only. The PMO must choose a valid source and record a reason. No Jira record is changed and no financial decision or report is automatically approved.",
+ "PMO Review Status":"Shows whether information or a decision remains open. Project health is assessed separately. Awaiting response means the request has already been sent.",
+ "Reported health":"The project manager’s latest recorded assessment for this period. Compare it with the financial evidence before reporting.",
+ "Calculated health":()=> "Compare the lower of SPI and CPI with the EVM bands to check reported health. "+(data.evm.summary.assumptions.match(/Green if.*?otherwise Red\./)?.[0]||"See Calculation rules in Financial Information."),
+ "Outstanding information":"Required fields, unresolved evidence and open decisions. Expand a follow-up to see why it needs attention.",
+ "Missing / outdated":"No eligible value is available for this period. Expand the item to distinguish a missing record from an older source that needs confirmation.",
+ Conflict:"Eligible sources disagree. Compare the alternatives and record a reason for your decision before reporting.",
+ Revenue:"Income recorded for the selected period. Revenue is the basis for calculating margin.",
+ "Actual cost":"Confirmed expenditure for the selected period. Estimates cannot replace actual costs when calculating profit.",
+ Profit:"Revenue minus actual cost. Shows the amount earned after project costs.",
+ Margin:"Profit divided by revenue, expressed as a percentage. Portfolio margin uses total profit and total revenue. It is undefined at zero revenue.",
+ Inputs:"BAC is the total approved budget. PV is planned value, EV is the budgeted value of completed work and AC is actual cost. These cumulative inputs measure progress and cost efficiency at the cutoff.",
+ SPI:"Schedule Performance Index. Earned value divided by planned value (EV / PV). Below 1 means earned progress is behind plan.",
+ CPI:"Cost Performance Index. Earned value divided by actual cost (EV / AC). Below 1 means the work cost more than its earned value.",
+ EAC:"Estimate at Completion. Budget at Completion divided by unrounded CPI. Projects total cost if current cost efficiency continues.",
+ VAC:"Variance at Completion. Budget at Completion minus the projected final cost (BAC − EAC). A negative result indicates a projected overrun.",
+ "Evidence status":"Shows how a source was assessed. Check the period, authority and validation reason before relying on a figure.",
+ "Supplementary requirements":"Additional evidence requested for a reporting purpose. Required items need PMO acceptance for a complete management report. Suggestions alone do not block approval.",
+ "Acting contact":"The authorised recipient under the organisation’s delegation rules. The accountable owner retains responsibility while a deputy covers the request.",
+ "Delivery":"Latest recorded delivery progress. Compare it with planned milestones when reviewing reported health."
+}
+const aliases={"PM status":"Reported health","EVM status":"Calculated health","Weighted margin":"Margin",
+ "Outstanding evidence":"Outstanding information",Validation:"Evidence status","Evidence explorer":"Evidence status",
+ "Routing decisions":"Acting contact","Additional context":"Supplementary requirements"}
+function helpFor(text){
+ const label=String(text).replace(/ · USD$/,"").split(" · ").at(-1)
+ const key=Object.hasOwn(aliases,label)?aliases[label]:label
+ if(!Object.hasOwn(definitions,key))return ""
+ return '<button type="button" class="info" data-help="'+esc(key)+'" aria-label="About '+esc(key)+'"><span aria-hidden="true">i</span></button>'
+}
+const tip=document.createElement("div")
+tip.id="metricTip";tip.hidden=true;tip.setAttribute("role","tooltip")
+document.body.append(tip)
+let tipTarget=null,pinned=false
+function hideTip(){tipTarget?.removeAttribute("aria-describedby");tip.hidden=true;tipTarget=null;pinned=false}
+function showTip(button){
+ if(tipTarget!==button)hideTip()
+ tipTarget=button
+ const content=definitions[button.dataset.help]
+ tip.textContent=typeof content==="function"?content():content
+ button.setAttribute("aria-describedby","metricTip")
+ tip.hidden=false
+ const a=button.getBoundingClientRect(),b=tip.getBoundingClientRect()
+ tip.style.left=Math.max(8,Math.min(innerWidth-b.width-8,a.right-b.width/2))+"px"
+ tip.style.top=Math.max(8,a.bottom+b.height+10<innerHeight?a.bottom+6:a.top-b.height-6)+"px"
+}
+document.addEventListener("pointerover",e=>{
+ const button=e.target.closest(".info")
+ if(button&&!pinned)showTip(button)
+})
+document.addEventListener("pointerout",e=>{
+ if(tipTarget&&tipTarget.contains(e.target)&&!tipTarget.contains(e.relatedTarget)&&!pinned&&document.activeElement!==tipTarget)hideTip()
+})
+document.addEventListener("focusin",e=>{
+ if(e.target.matches(".info"))showTip(e.target)
+ else if(tipTarget)hideTip()
+})
+document.addEventListener("focusout",e=>{if(e.target===tipTarget)hideTip()})
+document.addEventListener("click",e=>{
+ const button=e.target.closest(".info")
+ if(!button||button===tipTarget&&pinned)return hideTip()
+ showTip(button);pinned=true
+})
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&tipTarget){hideTip();e.stopImmediatePropagation()}
+},true)
+window.addEventListener("resize",hideTip)
+document.addEventListener("scroll",()=>{
+ if(!tipTarget)return
+ const r=tipTarget.getBoundingClientRect()
+ if(tipTarget===document.activeElement&&r.bottom>0&&r.top<innerHeight)showTip(tipTarget)
+ else hideTip()
+},true)
+
+const issueLabel=value=>["missing","stale"].includes(value)?"Missing / outdated":label(value)
+function shortPeriod(key){
+ const period=calendar.periods.find(p=>p.id===key)
+ if(/^\d{4}-\d{2}$/.test(key))return new Date(key+"-01T00:00:00Z").toLocaleDateString("en-GB",{month:"short",year:"numeric",timeZone:"UTC"})
+ return period?.label||key
+}
+function gapDetail(p,field){
+ const issue=p.gaps[field]
+ const sources=(p.stale[field]||[]).map(r=>shortPeriod(r.period)+" · "+r.ref)
+ const options=Object.entries(p.references[field]||{}).map(([value,refs])=>money(value)+" USD · "+refs.join(", "))
+ const reason=issue==="stale"?"Stale evidence from a different period":issue==="missing"?"Missing evidence for this period":issue==="conflict"?"Conflicting source values":label(issue)
+ return hint(reason)+[...sources,...options].map(hint).join("")
+}
+
 function notice(message,error=false){
  clearTimeout(timer);$("toast").textContent=message;$("toast").className=error?"error":"";$("toast").hidden=false
  timer=setTimeout(()=>$("toast").hidden=true,error?7000:3100)

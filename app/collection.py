@@ -1,11 +1,12 @@
 """Local human decisions and simulated correspondence. No network or model client."""
 from .periods import select
+from decimal import Decimal
 import csv
 import hashlib
 import json
 import re
 
-from . import workflow
+from . import workflow, recommendation
 from .margin import Evidence, rejection
 from .storage import ROOT
 
@@ -312,20 +313,27 @@ def receive(db, viewer, wid, message):
     return workflow.run(db, viewer, wid)
 
 
-def resolve(db, viewer, wid, field, ref, reason):
+def resolve(db, viewer, wid, field, ref, reason, review_id=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        _, _, _, state, ctx, _, _ = current(db, viewer, wid)
+        project, _, unit, state, ctx, _, values = current(db, viewer, wid)
         if state != "awaiting_conflict_resolution" or ctx["gaps"].get(field) != "conflict":
             raise ValueError("No open conflict for this field")
         if any(field in group and len(group) > 1 for group in ctx["groups"].values()):
             raise ValueError("Complete the grouped clarification before resolving this conflict")
+        advice = recommendation.assess(db, viewer, wid, project, unit, ctx, field, values)
+        if review_id is not None and review_id != advice.review_id:
+            raise ValueError("Recommendation changed. Review the refreshed evidence.")
         options = ctx["references"][field]
         amount = next((value for value, refs in options.items() if ref in refs), None)
         if amount is None or not reason.strip():
             raise ValueError("Select an eligible source and supply a reason")
         decision = {"amount": amount, "options": options, "ref": ref, "reason": reason}
         ctx.setdefault("resolutions", {})[field] = decision
+        disposition = ("abstained" if not advice.recommended_ref else
+                       "accepted" if Decimal(amount) == Decimal(advice.value) else "overridden")
         restart(db, viewer, wid, ctx, "resolve",
-                {"summary": f"Selected {field} {amount} from {ref}. {reason}", **decision})
+                {"summary": f"Selected {field} {amount} from {ref}. {reason}",
+                 "recommendation": advice.model_dump(), "disposition": disposition,
+                 "review_acknowledged": review_id is not None, **decision})
     return workflow.run(db, viewer, wid)

@@ -1,6 +1,20 @@
 "use strict";
 const extraKind="comprehensive"
 const requestsFor=(kind,id)=>kind===extraKind?data.extra[id].requests:data[kind].requests.filter(r=>r.project===id)
+const shortKind=k=>k==="evm"?"EVM":types[k]
+const requestStatus=r=>({draft:"Review draft",approved:"Review delivery",sent:"Awaiting response"})[r.status]||label(r.status)
+function requestLabel(kind,id,r){
+ let category=shortKind(kind)
+ if(kind===extraKind){
+  const items=data.extra[id].requirements.filter(q=>r.fields.includes(q.id))
+  const sources=new Set(items.map(q=>q.finding.categories[0]))
+  category=sources.size===1&&items[0]?.finding.categories[0]?label(items[0].finding.categories[0]):"Supplementary"
+ }
+ return [category,shortPeriod(r.period),r.channel].join(" · ")
+}
+const recipientLine=r=>hint("Recipient · "+person(r.recipient)+" ("+r.recipient+")")
+const requestSummary=(kind,id,r)=>'<div class="request-label">'+esc(requestLabel(kind,id,r))+'</div>'+
+ hint(title(id)+" · #"+r.id+" · v"+r.version)+recipientLine(r)
 const routeInfo=r=>r?'<div class="route">'+hint("Accountable · "+(r.accountable_owner||"Unassigned")+"  /  Acting · "+(r.acting_contact||"Needs clarification"))+
  hint((r.role||"Routing")+" · "+r.reason)+'</div>':""
 const box=(heading,body,badge="")=>'<div class="message-card">'+actions('<b>'+esc(heading)+'</b>'+badge)+body+'</div>'
@@ -10,30 +24,47 @@ function gapCards(kind,id){
  let cards=groups.map(([contact,keys])=>{
   const open=keys.filter(f=>!sent.some(r=>r.status==="answered"&&r.fields.includes(f)))
   if(!open.length)return ""
+  const issues=[...new Set(open.map(f=>issueLabel(p.gaps[f])))]
   return box(title(id)+" · "+open.map(f=>fields[f]).join(" + "),routeInfo(p.routing[open[0]])+
-   open.map(f=>hint(fields[f]+" · "+label(p.gaps[f])+" "+(p.stale[f]||[]).map(r=>r.period+" ("+r.ref+")").join(", "))).join("")+
-   actions(btn("draft","Draft request",{kind,id,field:open[0]},"primary","request")+openView("financial","View evidence",id,kind)),tag(open.length>1?open.length+" items":p.gaps[open[0]]))
+   open.map(f=>details(fields[f]+" · "+issueLabel(p.gaps[f]),gapDetail(p,f))).join("")+
+   actions(btn("draft","Draft request",{kind,id,field:open[0]},"primary","request")+openView("financial","View evidence",id,kind)),issues.map(i=>helpFor(i)).join(""))
  }).join("")
- if(p.state==="awaiting_conflict_resolution"){
-  for(const [field,issue] of Object.entries(p.gaps)){
-   if(issue!=="conflict")continue
-   const options=Object.entries(p.references[field]).map(([amount,refs])=>{
-    const ref=refs.find(k=>state.inbox.some(m=>k===m.ref||k.startsWith(m.ref+"#")))||refs[0]
-    return '<div class="option"><strong>'+esc(p.currency)+" "+money(amount)+'</strong>'+hint(refs.join(", "))+btn("resolve","Select this value",{kind,id,ref,amount,field})+'</div>'
+ for(const a of Object.values(p.advice||{})){
+  const canDecide=p.state==="awaiting_conflict_resolution"
+  const opts=Object.entries(p.references[a.field]).map(([amount,refs])=>{
+   const recommended=refs.includes(a.recommended_ref)
+   const ref=recommended?a.recommended_ref:refs[0]
+   const sources=refs.map(key=>{
+    const e=state.evidence.find(e=>e.project===id&&e.ref===key)
+    return hint((e?.source==="jira"?"Jira":label(e?.source))+" · "+label(e?.kind)+" · "+key)
    }).join("")
-   cards+=box(title(id)+" · "+fields[field],note("Compare sources and document your decision. Both values stay on file.")+'<div class="options">'+options+'</div>',tag("Conflict"))
-  }
+   const select=canDecide?btn("resolve",recommended?"Accept recommendation":"Select this value",
+    {kind,id,field:a.field,ref,amount,review_id:a.review_id},recommended?"primary":""):""
+   return '<div class="candidate '+(canDecide?"option ":"")+(recommended?"supported":"")+'">'+
+    (recommended?'<b>Recommended by assistant</b>':"")+'<strong>'+esc(a.currency)+" "+money(amount)+'</strong>'+
+    hint(shortPeriod(a.period))+sources+select+'</div>'
+  }).join("")
+  const extra=a.supporting_refs.map(ref=>state.evidence.find(e=>e.ref===ref&&e.project===id)?.note).filter(Boolean)
+  const proof=hint(a.uncertainty)+hint(a.supporting_refs.join(" · "))+extra.map(hint).join("")+
+   (a.received?hint("Received · "+a.received):"")+routeInfo(p.routing[a.field])
+  cards+=box(title(id)+" · "+fields[a.field],
+   hint(a.method)+(a.recommended_ref?"":"<b>Further clarification required</b>")+note(a.explanation)+
+   '<div class="options">'+opts+'</div>'+details("Supporting evidence and authority",proof)+
+   (canDecide&&sent.some(r=>r.status==="answered"&&r.fields.includes(a.field))?
+    btn("custom","Additional clarification",{id,subject:"Reconcile "+fields[a.field]+" for "+shortPeriod(a.period)},"link"):"")+
+   hint(canDecide?"Leave open or record a PMO decision. Both values stay on file.":"Complete the current request before deciding."),
+   tag("Conflict")+helpFor("Evidence recommendation"))
  }
  return cards
 }
-function requestCard(kind,id,r){
+function requestCard(kind,id,r,chat=false){
  const extra=kind===extraKind,x=data.extra[id],params={kind,id,rid:r.id,version:r.version}
  const item=f=>x.requirements.find(q=>q.id===f)
  const refs=r.fields.flatMap(f=>extra?item(f).finding.refs:data[kind].evidence.filter(e=>e.project===id&&e.field===f).map(e=>e.ref))
  const control=(op,label,cls="")=>btn("request",label,{...params,op},cls)
  let controls=""
  if(["draft","approved"].includes(r.status)){
-  controls=control("edit","Edit")+control("reject","Decline")+(r.status==="draft"?control("approve","Approve","primary"):control("send","Simulate delivery","primary"))
+  controls=control("edit","Edit")+control("reject",chat?"Reject":"Decline")+(r.status==="draft"?control("approve","Approve","primary"):control("send","Simulate delivery","primary"))
  }
  if(r.status==="sent"){
   if(extra){
@@ -45,28 +76,27 @@ function requestCard(kind,id,r){
   }else controls=data[kind].available.filter(m=>m.project===id).map(m=>btn("reply",m.description+" · "+title(id)+(m.attachment?" + CSV":""),{...params,key:m.key})).join("")
  }
  const titles=r.fields.map(f=>extra?item(f).title:fields[f])
- return box(title(id)+" · #"+r.id+" · v"+r.version,
-  hint(types[kind]+" · "+data.margin.month+" · "+r.channel+" to "+person(r.recipient)+" ("+r.recipient+")")+
+ return box(requestLabel(kind,id,r),hint(title(id)+" · #"+r.id+" · v"+r.version)+recipientLine(r)+
   '<ol>'+titles.map(t=>'<li>'+esc(t)+'</li>').join("")+'</ol>'+
-  routeInfo(r.routing[r.field])+refList([...new Set(refs)])+note(r.body)+
+  (chat?details("Routing and delegation",routeInfo(r.routing[r.field])):routeInfo(r.routing[r.field]))+refList([...new Set(refs)])+(chat&&r.body.includes(" Inspected: ")?note(r.body.split(" Inspected: ")[0])+details("Full message",note(r.body)):note(r.body))+
   (r.approved_by?hint("Approved by "+r.approved_by+" · "+r.approved_at+" UTC"):"")+
-  (r.status==="sent"?"<h4>Simulated inbox</h4>":"")+actions(controls),tag(r.status))
+  (r.status==="sent"?"<h4>Simulated inbox</h4>":"")+actions(controls),tag(r.status==="sent"?"Awaiting response":r.status))
 }
 function repliesFor(kind,id){
  if(kind===extraKind)return data.extra[id].responses.slice().reverse().map(r=>box(r.original.ref,
-  hint(r.original.sender+" · "+r.original.period+" · request #"+r.original.request_id+" v"+r.original.version)+
+  hint(r.original.sender+" · "+shortPeriod(r.original.period)+" · request #"+r.original.request_id+" v"+r.original.version)+
   Object.values(r.original.answers).map(a=>note(a.value+" "+a.unit)).join("")+hint(r.received+" UTC"),tag(r.outcome))).join("")
  const state=data[kind],p=state.summary.projects[id]
  return state.inbox.filter(m=>m.project===id).map(m=>{
   const items=state.evidence.filter(e=>e.ref===m.ref||e.ref.startsWith(m.ref+"#")||(m.attachment&&e.ref.startsWith(m.attachment)))
-  return box(m.ref,hint(m.sender+" · "+m.period+" · "+m.channel)+note(m.text)+(m.attachment?hint(m.attachment):"")+
+  return box(m.ref,hint(m.sender+" · "+shortPeriod(m.period)+" · "+m.channel)+note(m.text)+(m.attachment?hint(m.attachment):"")+
    items.map(e=>hint(e.ref+" · "+fields[e.field]+" · "+e.currency+" "+money(e.amount)+" · "+e.outcome)).join("")+
    hint("Current gaps · "+(Object.keys(p.gaps).map(f=>fields[f]).join(", ")||"None")),tag(m.outcome))
  }).join("")
 }
-function recommendation(id,f){
+function recommendation(id,f,chat=false){
  const params={id,topic:f.topic}
- return box(f.title,note(f.observed)+hint(f.reason)+hint(f.unknown)+refList(f.refs)+routeInfo(data.contacts[id][f.topic])+
+ return box(f.title,(chat?details("Routing and delegation",routeInfo(data.contacts[id][f.topic])):note(f.observed)+hint(f.reason)+hint(f.unknown)+refList(f.refs)+routeInfo(data.contacts[id][f.topic]))+
  actions(btn("recommend","Add as required",{...params,op:"create",classification:"required"})+
  btn("recommend","Add as optional",{...params,op:"create",classification:"optional"})+
  btn("recommend","Dismiss",{...params,op:"dismiss"})+openView("org","Inspect owner",id)),tag(f.status))
@@ -90,7 +120,7 @@ function supplementPanel(id){
  const recs=x.recommendations.filter(r=>!["added","dismissed"].includes(r.status))
  const draftable=x.requirements.filter(q=>["missing","rejected","clarification_requested"].includes(q.status))
  const bundles=draftable.map((q,i)=>draftable.filter(a=>a.route.acting_contact===q.route.acting_contact&&a.purpose===q.purpose)).filter((g,i)=>g.length>1&&g[0]===draftable[i])
- return card(title(id)+" · Additional context",content(
+ return card(title(id)+" · Supplementary requirements",content(
   x.requirements.map(q=>requirementCard(id,q)).join("")+bundles.map(g=>btn("bundle","Draft combined request · "+g.length+" items",{id,keys:g.map(a=>a.id)})).join("")+
   recs.map(f=>recommendation(id,f)).join("")+(!x.requirements.length&&!recs.length?hint("No additional items."):"")),
   btn("custom","New requirement",{id},"","plus"),c.accepted+"/"+c.required+" required accepted · "+c.recommendations+" suggested")
@@ -109,7 +139,7 @@ function notifications(){
  const rows=[]
  for(const id of ids()){
   for(const kind of Object.keys(types)){
-   for(const r of requestsFor(kind,id))if(["draft","approved","sent"].includes(r.status))rows.push(openView("requests",title(id)+" · "+types[kind]+" · #"+r.id+" "+label(r.status),id,kind))
+   for(const r of requestsFor(kind,id))if(["draft","approved","sent"].includes(r.status))rows.push(openView("requests",requestLabel(kind,id,r)+" · "+title(id)+" · "+requestStatus(r),id,kind)+recipientLine(r))
    for(const r of reportList(kind,id))if(r.current&&["draft","reviewed"].includes(r.status))rows.push(openView("reports",title(id)+" · "+types[kind]+" v"+r.version+" "+r.status,id,kind))
   }
   for(const q of data.extra[id].requirements)if(q.status==="awaiting_pmo_acceptance")rows.push(openView("requests",title(id)+" · Review "+q.title,id,extraKind))

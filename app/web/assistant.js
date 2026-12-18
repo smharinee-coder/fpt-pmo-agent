@@ -3,7 +3,9 @@ const contextLabel=c=>title(c.scope)+" · "+calendar.periods.find(p=>p.id===c.pe
 const chatting=()=>({period:ui.period,scope:ui.scope,type:ui.kind})
 const typeHere=()=>ui.kind===extraKind?"margin":ui.kind
 function remember(entry){
- conversation.push({...chatting(),...entry})
+ const c={...chatting(),...entry}
+ anchor(c)
+ conversation.push(c)
  save()
 }
 function starterButtons(){
@@ -16,13 +18,6 @@ function starterButtons(){
  questions.push(btn("ask","Draft "+types[ui.kind]+" report",{text:"Prepare the "+(ui.kind===extraKind?"comprehensive":ui.kind)+" report"}))
  return questions
 }
-function observation(id,category,v){
- const row=v.records.at(-1)
- const summary=v.summary
- const detail=Object.keys(summary).length?keyValues(summary):row?keyValues(Object.fromEntries(Object.entries(row).slice(0,9))):hint("No matching records.")
- return box(title(id)+" · "+label(category),hint(v.source+" · "+v.records.length+" records")+detail+refList(v.references)+v.notes.map(hint).join("")+
- actions(openView(category==="weekly"?"daily":category,"Open source view",id)+openView(category==="documents"?"milestones":"documents","Related evidence",id)),tag(v.availability))
-}
 async function attachViews(c){
  if(c.kind!=="view")return
  const category=c.category
@@ -30,22 +25,23 @@ async function attachViews(c){
 }
 function chatContent(c,index){
  const active=c.period===ui.period&&(c.scope===ui.scope||c.scope===portfolio&&ui.scope===portfolio)
- const stamp=hint((c.provider||(c.question?"Local · deterministic":"Workspace"))+" · "+contextLabel(c)+" · "+types[c.type]+(c.project&&c.project!==c.scope?" · "+title(c.project):"")+(c.version?" · v"+c.version:""))
+ const stamp=hint((c.provider||(c.question?"Local · deterministic":"Workspace"))+" · "+contextLabel(c)+" · "+(c.category?label(c.category):types[c.type])+(c.project&&c.project!==c.scope?" · "+title(c.project):"")+(c.version?" · v"+c.version:""))
  const restore=btn("restore","Return to scope",{index},"link","back")
  const chatQuestion=c.question?'<div class="user">'+esc(c.question)+'</div>':""
- let html=stamp+(c.screen?'<img alt="Synthetic screenshot" style="max-width:100%" src="data:image/png;base64,'+esc(c.screen)+'">':"")+(c.answer?'<p class="answer">'+esc(c.answer)+'</p>':"")
+ const answer=c.kind==="gaps"?c.answer?.replace(/ (missing|stale)$/gim," · Missing / outdated"):c.answer
+ let html=stamp+(c.screen?'<img alt="Synthetic screenshot" style="max-width:100%" src="data:image/png;base64,'+esc(c.screen)+'">':"")+(c.answer?'<p class="answer">'+esc(answer)+'</p>':"")
  const newer=conversation.slice(index+1).some(other=>other.period===c.period&&other.scope===c.scope&&other.type===c.type&&
    ["requests","requirements","gaps","finding"].includes(other.kind))
+ html+=disclosures(c,active&&index===conversation.length-1)
  if(!active&&c.kind!=="text")html+=restore
  else if(c.kind==="report")html+=reportCard(c.type,c.scope,c.version,true)
- else if(c.kind==="view")html+=c.records.map(v=>observation(v.project,c.category,v)).join("")
- else if(c.kind==="metrics")html+=metrics(c.type,c.scope)+comparison(c.type,c.scope)+openView("financial","View evidence",c.scope,c.type)
+ else if(c.kind==="metrics")html+=openView("financial","View evidence",c.scope,c.type)
  else if(c.kind==="source")html+=openView(c.tab,"Open "+tabs[c.tab][0],c.scope,c.type)
  else if(c.kind==="finding"&&!newer){
   const x=data.extra[c.scope],f=x.recommendations.find(r=>r.topic===c.topic)
   const q=x.requirements.find(r=>r.finding.topic===c.topic)
   if(q)html+=requirementCard(c.scope,q)
-  else if(f&&f.status!=="dismissed")html+=recommendation(c.scope,f)
+  else if(f&&f.status!=="dismissed")html+=recommendation(c.scope,f,true)
   else html+=openView(c.topic==="effort"?"worklogs":"documents","Inspect evidence",c.scope)+btn("custom","New requirement",{id:c.scope})
  }
  else if(["requirements","requests","gaps"].includes(c.kind)&&!newer){
@@ -55,13 +51,16 @@ function chatContent(c,index){
    const reqs=requestsFor(kind,id),r=reqs.find(v=>v.id===c.rid)
    if(c.rid&&(!r||r.version!==c.version)){html+=note("Earlier version. Review the current request.")+openView("requests","Open request",id,kind);continue}
    if(kind!==extraKind)html+=gapCards(kind,id)
-   for(const req of reqs)if(["draft","approved","sent"].includes(req.status))html+=requestCard(kind,id,req)
+   for(const req of reqs)if((!r||r.id===req.id)&&["draft","approved","sent"].includes(req.status))html+=requestCard(kind,id,req,true)
    html+=repliesFor(kind,id)
-   if(kind===extraKind)html+=supplementPanel(id)
+   if(kind===extraKind){
+    const selected=r?data.extra[id].requirements.filter(q=>r.fields.includes(q.id)):[]
+    html+=selected.length?selected.filter(q=>q.evidence||q.status==="clarification_requested").map(q=>requirementCard(id,q)).join(""):supplementPanel(id)
+   }
   }
   html+=openView("requests","All requests",c.scope,kind)
  }
- return chatQuestion+'<div class="reply">'+html+'</div>'
+ return chatQuestion+'<div class="reply '+(c.question?'assistant-answer':'event')+'">'+(c.question?icon("chat"):"")+html+'</div>'
 }
 function drawChat(scroll=false){
  $("assistant").hidden=!ui.open
@@ -72,10 +71,11 @@ function drawChat(scroll=false){
  const button=(act,text,symbol)=>'<button data-act="'+act+'" aria-label="'+text+'" title="'+text+'">'+icon(symbol)+'</button>'
  $("head").innerHTML='<div><b>PMO Assistant</b>'+hint(ui.live?"Microsoft · "+data.diagnostics.copilot.status:data.diagnostics.label)+'</div>'+button("newChat","New conversation","plus")+button("minimize","Minimise assistant","minus")+button("expand","Expand or restore","expand")+button("close","Close assistant","close")
  $("context").innerHTML=tag(ui.live?"Work IQ":"Active")+" "+esc(contextLabel(chatting()))+hint(tabs[ui.tab][0]+(reportKinds()?" · "+types[ui.kind]:""))
+ if(ui.thread&&(ui.thread.scope!==ui.scope||ui.thread.period!==ui.period))$("context").innerHTML+=hint("Follow-ups · "+contextLabel(ui.thread))
  const starters=starterButtons(),list=$("messages"),old=list.scrollTop
  list.innerHTML=conversation.map(chatContent).join("")||'<div class="welcome">'+icon("chat")+'<h2>What would you like to check?</h2>'+hint("Using authorised synthetic records for "+title(ui.scope)+".")+starters.join("")+
   (ui.tab==="overview"?btn("ask","Retrieve project overview",{text:"Retrieve project overview data".replace("project overview","overview")}):"")+'</div>'
- $("suggestions").innerHTML=(conversation.length?starters.slice(0,2).join(""):"")+btn("assistTools","Provider & image")+btn("custom","New requirement",{},"","plus")+
+ $("suggestions").innerHTML=(conversation.length?starters.slice(0,2).join(""):"")+btn("assistTools","Tools & image")+btn("custom","New requirement",{},"","plus")+
   (conversation.length?btn("prompts","More prompts"):"")
  list.scrollTop=scroll?list.scrollHeight:old
 }
@@ -96,7 +96,7 @@ async function ask(text,interpret=false){
    await attachViews(item)
   }catch(err){
    if(ui.live){
-    remember({kind:"text",question:text,provider:"Work IQ · stopped",answer:err.message+" No local retry. Choose Provider & image to switch."})
+    remember({kind:"text",question:text,provider:"Work IQ · stopped",answer:err.message+" No local retry. Switch in Agent Connections and Diagnostics."})
     await refresh(false,true)
     return
    }
@@ -107,13 +107,47 @@ async function ask(text,interpret=false){
   await refresh(false,true)
   return
  }
- const result=await post({action:"chat",text,scope:ui.scope,report_type:kind})
+ if(await follow(text)!==false){
+  $("question").value=""
+  await refresh(false,true)
+  $("question").focus()
+  return
+ }
+ let query=text
+ if(/exceeded .*hours|planned working hours|extra hours/i.test(text))query+=" explain effort"
+ if(/customer .*approved|deliverable .*approved/i.test(text))query+=" customer acceptance"
+ if(/performance|discrepancy/i.test(text)&&!/margin/i.test(text))query+=" EVM status"
+ const result=await post({action:"chat",text:query,scope:ui.scope,report_type:kind})
  const item=result.navigation.card||{kind:"text"}
  if(result.navigation.audience)ui.audience=result.navigation.audience
  item.answer=result.data.chat.at(-1).answer
  item.question=text
+ if(item.kind==="text"){
+  ui.thread=null
+  if(/(I can check missing|Choose one listed project and period)/.test(item.answer))item.answer="I can only check authorised project information. Try worklogs, outstanding inputs or EVM. Select one project and reporting period."
+ }
  if(item.kind==="requirements"||item.kind==="finding")item.type=extraKind
+ if(item.kind==="view"&&item.category==="milestones"&&/delay|why/i.test(text)&&item.scope!==portfolio){
+  item.kind="finding";item.topic="recovery";item.type=extraKind
+ }
  await attachViews(item)
+ if(["view","finding","metrics","gaps"].includes(item.kind)){
+  const current=await api("/api/workspace?period="+item.period)
+  describe(item,current)
+  if(item.kind==="metrics"&&/difference|discrepancy/i.test(text)){
+   item.answer+="\nThe reason is unconfirmed. Use New requirement to request an explanation."
+   item.explanation="Explain the difference between reported health and calculated EVM performance"
+  }
+  if(item.topic==="recovery")item.explanation="Confirm the reason for the milestone delay"
+  if(item.kind==="finding"&&item.scope!==portfolio&&!current.extra[item.scope].recommendations.some(f=>f.topic===item.topic)){
+   item.category=({effort:"worklogs",acceptance:"documents",recovery:"milestones"})[item.topic]
+   item.kind="view"
+   await attachViews(item)
+   describe(item,current)
+   item.answer+="\nReview the records for confirmation before opening a new requirement."
+  }
+  if(/details?|breakdown/i.test(text))item.intent="details"
+ }
  remember(item)
  $("question").value=""
  await refresh(false,true)
@@ -132,13 +166,11 @@ async function inspectView(){
   c.kind="source";c.answer=ui.tab==="audit"?auditRows().length+" recorded events":ui.tab==="org"?
    ids().map(id=>Object.values(data.contacts[id])[0].reason).join(" "):ui.tab==="diagnostics"?data.diagnostics.method:"No report for this selection."
  }
- remember(c);drawChat(true)
+ describe(c,data);remember(c);drawChat(true)
 }
 function assistantTools(){
  const d=data.diagnostics
- modal("Provider and image",hint(d.copilot.mechanism)+note(d.copilot.status)+
-  actions(btn("offline","Use local demonstration")+btn("chooseLive","Choose Work IQ"))+
-  hint("Only approved synthetic objectives may leave this computer. Delivery is simulated.")+
+ modal("Assistant tools",btn("diagnostics","Agent Connections and Diagnostics")+
   actions(btn("interpret","Interpret mixed confirmation")+btn("interpret","Draft commentary")+btn("interpret","Suggest wording for draft request"))+
   '<h3>Local screenshot · '+esc(d.screenshot)+'</h3>'+hint("PNG or JPEG up to 3 MiB. The preview stays in this browser tab. No cloud vision.")+
   '<label>Source view<input id="imageSource" maxlength="80" value="'+esc(tabs[ui.tab][0])+'"></label>'+

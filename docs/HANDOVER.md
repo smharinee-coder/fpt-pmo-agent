@@ -32,7 +32,7 @@ Check Agent Connections and Diagnostics. Clear the OCR setting with `set PMO_OCR
 
 ## Operation and recovery
 
-- Select **Reset demo** in the sidebar and confirm. Expect November 2026, All projects, margin 4/6 and EVM 9/12. Reset starts a fresh run across all periods. Old Python databases remain under data/dashboard. CLI histories are separate. No database editing is needed.
+- Select **Reset demo** in the sidebar and confirm. Expect November 2026 and All projects. Open Financial Information for margin 4/6 and EVM 9/12. Reset starts a fresh run across all periods. Old Python databases remain under data/dashboard. CLI histories are separate. No database editing is needed.
 - Use one presenting tab. A refresh reads current backend records. If another tab changes a record, reload and review its current version before deciding. **New conversation** clears the visible conversation while preserving business records. Reload returns provider selection to local mode.
 - On a phone, close the assistant before navigating, use the menu and scroll wide tables horizontally. Check selected project, period, report type and version when an expected action is absent.
 - The single file keeps state in sessionStorage for that tab, with an in-memory fallback when unavailable. Reset clears the simulated run. Close the tab to discard its ordinary session. Refresh persistence depends on browser storage policy and capacity. Browser storage, downloads and archived databases are local. They must contain only synthetic information.

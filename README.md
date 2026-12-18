@@ -1,17 +1,25 @@
 # FPT PMO Information & Reporting Agent
 
-NTU ASEAN PEAK student proof of concept. **Milestone 13 · final student prototype** with synthetic records, a deterministic mock planner and simulated Teams and Outlook delivery. No Microsoft account, model runtime, network service or enterprise permission is needed for the demo. This illustrates a proposed process. No FPT approval of financial definitions, ISMS compliance or production readiness is implied.
+NTU ASEAN PEAK student proof of concept. **Milestone 16 · Evidence recommendations and PMO review** with synthetic records, a deterministic mock planner and simulated Teams and Outlook delivery. No Microsoft account, model runtime, network service or enterprise permission is needed for the demo. This illustrates a proposed process. No FPT approval of financial definitions, ISMS compliance or production readiness is implied.
+
+## Current workspace
+
+[Evidence review walkthrough, rules and limits](docs/EVIDENCE_REVIEW.md) · Compare Gamma’s November revenue before and after the Finance sign-off. The deterministic recommendation requires a separate PMO decision.
+
+Ask **Show Beta’s Q3 worklogs**, then **How did you calculate that?**, **Why?**, **Who should I ask?** and **Draft a message**. Review the optional clarification before approval. Delivery is a separate simulation.
+
+Start with [the review guide](docs/WORKSPACE_UI.md). Project Overview now shows PMO Review Status. Expand PMO actions for evidence details. Use Financial Information for readiness and Information Requests → Supplementary for extra requirements. Provider controls are in Agent Connections and Diagnostics.
 
 ## Final release
 
 - **For a quick walkthrough** open [the standalone file](demo/FPT_PMO_Final_Prototype.html) in Chrome or Edge. No installation, server or internet needed. Its embedded JavaScript simulates the backend and saves changes in tab session storage where supported. Reset before presenting. OCR and Microsoft authentication are unavailable in this file.
 - **For authoritative validation** use the full Python application. Read [the technical handover](docs/HANDOVER.md) for setup and exact ZIP verification commands.
 - [Three-minute and extended presentations](docs/FINAL_DEMO.md) · [Evaluation and limits](docs/FINAL_EVALUATION.md).
-- The release ZIP is named `FPT-PMO-Final-Prototype.zip`. Older milestone notes describe earlier versions. The final guides take precedence.
+- Previously built archives may predate these conversation changes. The release ZIP is named `FPT-PMO-Final-Prototype.zip`. Older milestone notes describe earlier versions. The final guides take precedence.
 
 ## Start here
 
-See [AI integration, OCR installation and evaluation](docs/AI_INTEGRATION.md). Update the virtual environment with `.venv\Scripts\python.exe -m pip install -r requirements.txt` before launching. The default is offline. Microsoft Work IQ is gated and live inference remains unverified. For optional local English screenshot processing install `requirements-ocr.txt` on Windows and run `set PMO_OCR=windows` before launch. Use **Ask PMO Assistant → Provider & image**.
+See [AI integration, OCR installation and evaluation](docs/AI_INTEGRATION.md). Update the virtual environment with `.venv\Scripts\python.exe -m pip install -r requirements.txt` before launching. The default is offline. Microsoft Work IQ is gated and live inference remains unverified. For optional local English screenshot processing install `requirements-ocr.txt` on Windows and run `set PMO_OCR=windows` before launch. Use **Ask PMO Assistant → Tools & image**.
 
 Start with the [workspace guide and presentation walkthrough](docs/WORKSPACE_UI.md). The browser covers all 16 reporting contexts, delegated collection and all three report types. The earlier Milestone 6 ZIP predates this workspace.
 
@@ -36,7 +44,7 @@ cd /d "%USERPROFILE%\Downloads\FPT PMO Agent"
 
 Open [the local workspace](http://127.0.0.1:8000/) in Chrome or Edge. Leave CMD open. Stop the server with Ctrl+C. No Node, build step, separate database service or Microsoft sign-in is needed. For a new checkout, see the Python environment setup below.
 
-1. Choose **Reset demo** and confirm to restore November 2026. Check 4/6 margin fields and 9/12 EVM inputs.
+1. Choose **Reset demo** and confirm to restore November 2026. In Financial Information, check 4/6 margin fields and 9/12 EVM inputs.
 2. Select Project Beta and open **Ask PMO Assistant**. Identify missing information, draft the cost request, approve it and simulate delivery. Try the partial reply, then the confirmed cost.
 3. Select Project Gamma and ask what is missing. Draft, approve and simulate delivery. Choose Finance clarification, compare both values and record the rationale for USD 120,000.
 4. Choose **All projects → Financial Information**. Check 6/6 and 16.00%. Draft the report, record review and give final approval. Inspect the HTML and JSON downloads and **Audit History**.

@@ -16,11 +16,11 @@ function modal(title,html,submit,callback){
 const input=(title,key,init="",required=false)=>'<label>'+esc(title)+'<input name="'+key+'" maxlength="400" '+(required?"required ":"")+'value="'+esc(init)+'"></label>'
 const edit=(value="",title="Reason")=>'<label>'+esc(title)+'<textarea name="text" id="editText" maxlength="1500" required rows="5">'+esc(value)+'</textarea></label>'
 const selectField=(title,key,options,value)=>'<label>'+esc(title)+pick(key,options,value).replace("<select","<select name="+key)+'</label>'
-function newRequirement(id){
+function newRequirement(id,subject=""){
  const category=data.margin.categories.map(k=>'<label class="checkbox"><input type="checkbox" name="category" value="'+esc(k)+'">'+esc(label(k))+'</label>').join("")
  modal("New information requirement",selectField("Project","project",allIds().map(k=>[k,title(k)]),id||ui.scope)+
  selectField("Reporting period","period",calendar.periods.map(p=>[p.id,p.label]),ui.period)+
- input("Title","title","",true)+input("Description","description")+input("Reason for asking","reason")+
+ input("Title","title",subject,true)+input("Description","description")+input("Reason for asking","reason")+
  input("Reporting purpose","purpose","Comprehensive management report",true)+
  selectField("Evidence type","kind",[["","Detect from title"],["text","Text explanation"],["reference","Document reference"],["number","Numeric value"]],"")+
  input("Unit for numeric value","unit")+selectField("Classification","classification",[["optional","Optional"],["required","Required"]],"optional")+
@@ -37,7 +37,7 @@ function requestDialog(p){
  const r=requestsFor(p.kind,p.id).find(x=>x.id===p.rid)
  if(!r||r.version!==p.version)throw Error("Request changed. Refresh and review again.")
  const titleText={edit:"Edit request",approve:"Approve request",reject:"Decline request",send:"Simulate delivery"}[p.op]
- modal(titleText,hint(title(p.id)+" · "+data.margin.month+" · v"+r.version+" · "+r.channel+" to "+r.recipient)+
+ modal(titleText,requestSummary(p.kind,p.id,r)+
  routeInfo(r.routing[r.field])+(p.op==="edit"?edit(r.body,"Message · editing clears approval"):note(r.body))+
  hint("Simulated delivery only. The routing rules authorise this recipient."),titleText,
  v=>requestStep(p,v.text))
@@ -45,7 +45,7 @@ function requestDialog(p){
 function manualReply(p){
  const x=data.extra[p.id],r=x.requests.find(t=>t.id===p.rid)
  const items=r.fields.map(id=>x.requirements.find(q=>q.id===id))
- modal("Synthetic response",hint("Simulation only · "+r.recipient+" · "+r.period)+
+ modal("Synthetic response",requestSummary(p.kind,p.id,r)+
  input("Response reference","ref","",true)+items.map(q=>input(q.title+" · "+q.kind+" "+q.unit,q.id,"",true)).join(""),"Submit for validation",v=>{
   const answers=Object.fromEntries(items.map(q=>[q.id,{kind:q.kind,unit:q.unit,value:v[q.id]}]))
   return extra(p.id,{action:"reply",request_id:r.id,version:r.version,response:{request_id:r.id,version:r.version,project:p.id,

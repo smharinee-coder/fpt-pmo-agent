@@ -10,12 +10,14 @@ function navigation(){
   '<div class="bottom">'+btn("reset","Reset demo",{},"","reset")+hint("Synthetic workspace · Local")+'</div>'
 }
 function render(scroll=false){
+ const origin=ui.thread?.origin
+ if(origin&&(origin.period!==ui.period||origin.scope!==ui.scope||origin.type!==ui.kind))ui.thread=null
  navigation()
  $("Project").innerHTML=[portfolio,...allIds()].map(id=>'<option value="'+esc(id)+'">'+esc(id===portfolio?"All projects":title(id))+'</option>').join("")
  $("Project").value=ui.scope
  $("period").value=ui.period
  $("profile").textContent=person(data.margin.viewer).split(" ").map(x=>x[0]).join("")
- $("connection").innerHTML='<i></i>Local agent'
+ $("connection").innerHTML='<i></i>Deterministic demo'
  if(ui.live)$("connection").textContent="Work IQ · "+(data.diagnostics.copilot.status.startsWith("Verified")?"Verified":"Check status")
  $("connection").title=ui.live?data.diagnostics.copilot.status:data.diagnostics.label
  $("bell").innerHTML=icon("bell")+(notifications().length?'<sup>'+notifications().length+'</sup>':"")
@@ -38,7 +40,7 @@ async function loadViews(){
 async function refresh(restart=false,scroll=false){
  const next=await api("/api/workspace?period="+ui.period)
  if(restart||data&&next.margin.token.split("_")[0]!==data.margin.token.split("_")[0]){
-  conversation=[];ui.version=null;ui.open=false;ui.live=false;$("question").value=""
+  ui.thread=null;conversation=[];ui.version=null;ui.open=false;ui.live=false;$("question").value=""
   $("messages").replaceChildren()
   document.body.classList.remove("expanded")
  }
@@ -53,6 +55,7 @@ async function setPeriod(value){
 }
 async function navigate(tab,scope=ui.scope,kind=ui.kind,version=null){
  if($("modal").open)$("modal").close()
+ if(tab!==ui.tab)ui.thread=null
  if(tab==="financial"&&kind===extraKind)kind="margin"
  if(!["reports","requests","financial"].includes(tab))kind="margin"
  Object.assign(ui,{tab,scope,kind,version})
@@ -83,7 +86,8 @@ function post(body){
 }
 async function extra(id,body,message){
  const result=await api("/api/requirements",{period:ui.period,project:id,revision:data.margin.revision,...body})
- const req=result.requests.at(-1)
+ const req=body.request_id?result.requests.find(r=>r.id===body.request_id):
+  body.action==="draft"?result.requests.at(-1):result.requests.slice().reverse().find(r=>body.ids?.some(key=>r.fields.includes(key)))
  if(!ui.open){ui.kind=extraKind;ui.tab="requests";ui.scope=id}
  remember({kind:"requirements",type:extraKind,scope:ui.scope,project:id,rid:req?.id,version:req?.version,answer:message})
  await refresh(false,true)
@@ -129,9 +133,16 @@ async function handle(b){
   case "draft":return financialStep(p.kind,p.id,{action:"draft",field:p.field},"Draft saved")
   case "request":return requestDialog(p)
   case "reply":return requestStep({...p,op:"reply"})
-  case "resolve":return modal("Resolve conflict",note(title(p.id)+" · "+data.margin.month+" · "+fields[p.field]+" · "+money(p.amount)+" · "+p.ref)+edit(),"Record decision",
-   v=>financialStep(p.kind,p.id,{action:"resolve",field:p.field,ref:p.ref,text:v.text},"Decision recorded"))
-  case "custom":return newRequirement(p.id)
+  case "resolve":{
+   const a=data[p.kind].summary.projects[p.id].advice[p.field]
+   if(!a||a.review_id!==p.review_id)throw Error("Evidence changed. Refresh before deciding.")
+   const agree=a.recommended_ref===p.ref
+   return modal("Resolve conflict",note(title(p.id)+" · "+data.margin.month+" · "+fields[p.field]+" · "+a.currency+" "+money(p.amount)+" · "+p.ref)+
+    hint(agree?"Review or edit the proposed reason.":a.recommended_ref?"Explain why you prefer this alternative.":"Explain why this source is appropriate.")+
+    edit(agree?a.explanation+" "+a.supporting_refs.join(", "):""),"Record decision",
+    v=>financialStep(p.kind,p.id,{action:"resolve",field:p.field,ref:p.ref,review_id:p.review_id,text:v.text},"Decision recorded"))
+  }
+  case "custom":return newRequirement(p.id,p.subject)
   case "manualReply":return manualReply(p)
   case "recommend":return extra(p.id,{action:p.op,topic:p.topic,classification:p.classification},p.op==="dismiss"?"Recommendation dismissed":"Requirement added")
   case "assign":return extra(p.id,{action:"assign",ids:[p.key],text:p.contact},"Delivery owner confirmed")
@@ -141,13 +152,13 @@ async function handle(b){
   case "inspect":return inspectView()
   case "restore":{
    const c=conversation[p.index]
-   ui.scope=c.scope;ui.kind=c.type;ui.tab=c.kind==="report"?"reports":"requests"
-   await setPeriod(c.period);drawChat(true);return
+   ui.scope=c.scope;ui.kind=c.type;ui.tab=c.kind==="report"?"reports":c.category==="weekly"?"daily":columns[c.category]?c.category:"requests"
+   await setPeriod(c.period);anchor(c);save();drawChat(true);return
   }
   case "close":case "minimize":return showChat(false)
   case "expand":document.body.classList.toggle("expanded");return
-  case "newChat":conversation=[];$("question").value="";drawChat();save();$("question").focus();return
-  case "diagnostics":return navigate("diagnostics")
+  case "newChat":ui.thread=null;conversation=[];$("question").value="";drawChat();save();$("question").focus();return
+  case "diagnostics":if(ui.open)showChat(false);return navigate("diagnostics")
   case "profile":return profile()
   case "notifications":return modal("Local notifications",notifications().join("")||note("Nothing pending in this scope."))
   case "refresh":return refresh()
@@ -196,5 +207,5 @@ run(async()=>{
  if(saved){Object.assign(ui,saved.ui);ui.live=false;conversation=saved.conversation}
  const prior=saved?.token
  await refresh(false,true)
- if(prior&&prior!==data.margin.token.split("_")[0]){conversation=[];showChat(false)}
+ if(prior&&prior!==data.margin.token.split("_")[0]){ui.thread=null;conversation=[];showChat(false)}
 })

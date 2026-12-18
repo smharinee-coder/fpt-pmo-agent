@@ -21,7 +21,7 @@ function metrics(kind,scope){
 }
 function comparison(kind,scope){
  const evm=kind==="evm"
- return table(evm?["Project","PM status","EVM status","SPI","CPI","Readiness","Inputs"]:["Project","Revenue","Actual cost","Profit","Margin","Readiness"],ids(scope).map(id=>{
+ return table(evm?["Project","Reported health","Calculated health","SPI","CPI","Readiness","Inputs"]:["Project","Revenue","Actual cost","Profit","Margin","Readiness"],ids(scope).map(id=>{
   const p=data[kind].summary.projects[id],m=p.metrics
   return evm?[projectButton(id)+(p.hidden_issue?hint("Reported Green, calculated EVM Red. PMO review recommended."):""),tag(p.reported_status),tag(p.calculated_status),esc(m?.spi??"—"),esc(m?.cpi??"—"),fieldCount(kind,id),
    details("BAC / PV / EV / AC",data.evm.required_fields.map(f=>hint(fields[f]+" · "+money(p.values[f]))).join("")+hint("EAC "+money(m?.eac)+" · VAC "+money(m?.vac)))]:
@@ -34,10 +34,10 @@ function financial(){
  return actions(segment({margin:types.margin,evm:types.evm},kind,"kind")+openView("reports","Report history",ui.scope,kind))+
  card(title(ui.scope)+" · "+fieldCount(kind),metrics(kind,ui.scope)+comparison(kind,ui.scope),
  draftReport(kind,ui.scope),evm?"Cumulative values · "+data.margin.context.cutoff+" · Calculated "+((ui.scope===portfolio?state.summary.totals:state.summary.projects[ui.scope].metrics)?.status||"pending"):"USD · period flows")+
- (evm?card("Schedule and cost performance",quadrant()+content(hint(state.summary.assumptions)),"","Reference lines at 1.0 · dot colours use the configured EVM bands"):"")+
+ (evm?card("Schedule and cost performance",quadrant()+content(details("Calculation rules",hint(state.summary.assumptions))),"","Reference lines at 1.0 · dot colours use the configured EVM bands"):"")+
  (list?card("Outstanding evidence",content(list)):"")+
  card("Evidence explorer",table(["Reference","Project","Field","Period","USD","Validation"],state.evidence.filter(e=>ids().includes(e.project)).map(e=>[
- esc(e.ref)+hint(e.source),esc(title(e.project)),esc(fields[e.field])+hint(e.kind),esc(e.period),money(e.amount),tag(e.outcome)+hint(e.reason)
+ esc(e.ref)+hint(e.source),esc(title(e.project)),esc(fields[e.field])+hint(e.kind),esc(shortPeriod(e.period)),money(e.amount),tag(e.outcome)+hint(e.reason)
  ]))+content(ids().map(id=>Object.values(state.summary.projects[id].decisions).map(d=>note(title(id)+" · "+d.ref+" · "+d.reason)).join("")).join("")))+historyTable(kind)
 }
 function reportList(kind,scope){
