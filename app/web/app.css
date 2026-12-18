@@ -218,3 +218,14 @@ th{font-weight:600;color:#40566f}
 .candidate.supported{background:#edf5ff;border:2px solid #2964b4;padding:11px}
 .candidate.supported b{font-size:12px;color:#144883}
 #assistant .candidate{min-width:min(100%,175px)}
+.chart-settings{display:grid;padding:16px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px}
+.chart-settings label{display:grid;gap:6px;font-weight:600;color:#415876;min-width:0}
+.chart-settings select{width:100%;min-width:0}
+#explore{padding:18px;min-width:0;overflow-wrap:anywhere}
+#explore>small,#explore details small{display:block;line-height:1.65}
+#explore>b{color:#73550c;background:#fff4d9;border-radius:5px;padding:5px 8px;display:inline-block;font-size:12px}
+#explore h2{font-size:22px;margin:14px 0 5px}
+#explore details{margin:12px 0}
+.viz{display:block;height:auto;margin:auto;min-width:630px;width:100%;max-width:880px;font-size:13px;fill:#223c5a;font-variant-numeric:tabular-nums}
+.chart-key{margin:18px 0 10px;font-weight:600}
+.bigmetric{font-size:38px;font-weight:700;color:#174a97}

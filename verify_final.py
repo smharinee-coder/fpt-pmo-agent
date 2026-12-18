@@ -13,9 +13,11 @@ from urllib.request import Request, build_opener, ProxyHandler
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-ZIP = ROOT/"FPT-PMO-Final-Prototype.zip"
+ZIP = ROOT/"FPT-PMO-Prototype-v17.zip"
 PREFIX = "FPT PMO Agent/"
-FILES = """README.md requirements.txt .gitignore examples/generate.py templates/margin.json
+FILES = """app/charts.py app/web/charts.js tests/test_charts.py docs/V17.md
+docs/screenshots/v17-indices.png docs/screenshots/v17-hours.png docs/screenshots/v17-margins.png
+README.md requirements.txt .gitignore examples/generate.py templates/margin.json
 app/evm.py templates/evm.json fixtures/evm.json fixtures/evm_close.csv tests/test_evm.py docs/EVM.md
 app/orgchart.py fixtures/org_chart.csv fixtures/routing.json fixtures/evm_bundle.json
 tests/test_collection.py docs/AGENT_FEATURES.md
@@ -44,7 +46,7 @@ docs/screenshots/assistant.png docs/screenshots/beta-worklogs.png docs/screensho
 docs/screenshots/evm.png docs/screenshots/incomplete-finance.png docs/screenshots/management.png
 docs/screenshots/overview.png docs/screenshots/review.png docs/screenshots/untrusted-image.png
 requirements-ocr.txt build_demo.py standalone.js verify_final.py demo/FPT_PMO_Final_Prototype.html""".split()
-SECRET = re.compile(rb"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|Bearer [a-z0-9._-]{24,}|eyJ[a-z0-9_-]{18,}\.|(?:password|client_secret|api_key|access_token)\s*[:=]\s*['\x22][a-zA-Z0-9+_./=-]{20,}|C:\\Users\\Harinee|sk-[A-Za-z0-9_-]{28,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{32,})")
+SECRET = re.compile(rb"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|Bearer [a-z0-9._-]{24,}|eyJ[a-z0-9_-]{18,}\.|(?:password|client_secret|api_key|access_token)\s*[:=]\s*['\x22][a-zA-Z0-9+_./=-]{20,}|[A-Z]:\\Users\\[a-z0-9._-]+\\|sk-[A-Za-z0-9_-]{28,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{32,})")
 
 
 def require(ok,reason):
@@ -135,6 +137,9 @@ def fresh(z):
 
 if __name__=="__main__":
     if "build" in sys.argv:
+        require(ZIP.name=="FPT-PMO-Prototype-v17.zip","Unexpected destination")
+        for n in FILES:
+            source(n)
         with ZipFile(ZIP,"w",compression=ZIP_DEFLATED) as z:
             for n in FILES:
                 z.writestr(PREFIX+n,source(n))

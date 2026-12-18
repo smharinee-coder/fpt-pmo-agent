@@ -5,3 +5,18 @@ data/
 .env
 
 /FPT-PMO-Student-Prototype.zip
+.env.*
+*.db
+*.db-*
+*.sqlite*
+*.pyc
+*.zip
+*.log
+.venv*/
+venv/
+node_modules/
+.cache/
+.playwright/
+*approval*manifest*
+*.pem
+*.key

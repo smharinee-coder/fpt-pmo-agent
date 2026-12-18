@@ -4,7 +4,7 @@ function save(){
 }
 const reportKinds=()=>["financial","reports","requests"].includes(ui.tab)
 function navigation(){
- $("nav").innerHTML=Object.entries(tabs).map(([key,[text,symbol]],i)=>
+ $("nav").innerHTML=Object.entries(tabs).filter(([k])=>k!=="reports").map(([key,[text,symbol]],i)=>
   (i===0||i===10?'<h3>'+(i?"PMO operations":"Project workspace")+'</h3>':"")+
   '<button aria-label="'+text+'" title="'+text+'" data-act="tab" data-key="'+key+'" '+(ui.tab===key?'aria-current="page"':'')+'>'+icon(symbol)+'<span>'+text+'</span></button>').join("")+
   '<div class="bottom">'+btn("reset","Reset demo",{},"","reset")+hint("Synthetic workspace · Local")+'</div>'
@@ -22,14 +22,15 @@ function render(scroll=false){
  $("connection").title=ui.live?data.diagnostics.copilot.status:data.diagnostics.label
  $("bell").innerHTML=icon("bell")+(notifications().length?'<sup>'+notifications().length+'</sup>':"")
  const back=ui.scope!==portfolio?btn("portfolio","Portfolio",{},"link","back"):""
- const tools=ui.tab==="overview"?draftReport("margin",ui.scope):ui.tab==="reports"?btn("refresh","Refresh"):openView("reports","Reports",ui.scope,ui.kind)
+ const tools=ui.tab==="overview"?openView("visual","Visualise data",ui.scope):ui.tab==="reports"?btn("refresh","Refresh"):openView("reports","Report history",ui.scope,ui.kind)
  const header='<div class="page-head"><div>'+actions(back+hint((ui.scope===portfolio?"All projects":title(ui.scope))+"  /  "+data.margin.month))+
  '<h1>'+tabs[ui.tab][0]+'</h1></div>'+tools+'</div>'
- const view={overview,financial,org:organization,requests:collectionView,reports:reportsView,audit:()=>audit(),diagnostics}
+ const view={overview,visual,financial,org:organization,requests:collectionView,reports:reportsView,audit:()=>audit(),diagnostics}
  $("workspace").innerHTML=header+(view[ui.tab]||categoryView)()
  drawChat(scroll);save()
 }
 async function loadViews(){
+ if(ui.tab==="visual")return loadChart()
  const category=ui.tab==="daily"?ui.cadence:ui.tab
  if(!columns[ui.tab])return
  await Promise.all(ids().map(async id=>{
@@ -40,7 +41,7 @@ async function loadViews(){
 async function refresh(restart=false,scroll=false){
  const next=await api("/api/workspace?period="+ui.period)
  if(restart||data&&next.margin.token.split("_")[0]!==data.margin.token.split("_")[0]){
-  ui.thread=null;conversation=[];ui.version=null;ui.open=false;ui.live=false;$("question").value=""
+  ui.subset=null;ui.thread=null;conversation=[];ui.version=null;ui.open=false;ui.live=false;$("question").value=""
   $("messages").replaceChildren()
   document.body.classList.remove("expanded")
  }
@@ -55,7 +56,7 @@ async function setPeriod(value){
 }
 async function navigate(tab,scope=ui.scope,kind=ui.kind,version=null){
  if($("modal").open)$("modal").close()
- if(tab!==ui.tab)ui.thread=null
+ if(tab!==ui.tab||scope!==ui.scope){ui.thread=null;ui.subset=null}
  if(tab==="financial"&&kind===extraKind)kind="margin"
  if(!["reports","requests","financial"].includes(tab))kind="margin"
  Object.assign(ui,{tab,scope,kind,version})
@@ -112,6 +113,9 @@ async function handle(b){
  const dialog=$("modal")
  if(dialog.open&&b.closest("dialog"))dialog.close()
  switch(act){
+  case "chartDownload":return downloadChart()
+  case "plotAsk":showChat(true);return
+
   case "tab":return navigate(b.dataset.key)
   case "view":if(b.closest("#assistant"))showChat(false);return navigate(p.tab,p.scope,p.kind,p.version)
   case "project":return navigate("overview",p.id)
@@ -174,6 +178,13 @@ document.addEventListener("change",e=>{
  if(el.closest("dialog")||el.tagName!=="SELECT")return
  if(busy){render();return}
  run(async()=>{
+  if(el.id.startsWith("chart")){
+   if(el.id==="chartCategory")ui.metric=Object.keys(chartMeta()).find(k=>chartMeta()[k][0]===el.value)
+   if(el.id==="chartMetric")ui.metric=el.value
+   if(el.id==="chartCompare")ui.compare=el.value
+   ui.style=el.id==="chartStyle"?el.value:"auto"
+   await loadChart();render();return
+  }
   if(el.id==="Project")return navigate(ui.tab,el.value,ui.kind)
   if(el.id==="period"){$("workspace").scrollTop=0;return setPeriod(el.value)}
   if(el.id==="Version")ui.version=Number(el.value)

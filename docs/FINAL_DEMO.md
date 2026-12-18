@@ -4,6 +4,10 @@ All people, replies, evidence and projects are fictional. Use the [full applicat
 
 Before each run use **Reset demo → Reset demo** in the copy you will present. Set zoom to 100%, close unrelated windows and verify All projects / November 2026. The assistant is deterministic in the default demo. Stop if any real organisational content appears.
 
+## Visualisation opening
+
+Choose Data Visualisation and compare November margins before the collection steps. Highlight the missing figures. After approval return to the same comparison and select Portfolio total. Ask **Visualise Beta's planned and actual working hours** followed by **Change the period to Q3**. Expand evidence, then download HTML. The exploratory file carries its evidence status. Use Report history for approved versions. [Detailed walkthrough](V17.md).
+
 ## Three minutes · from missing information to approval
 
 | Time and selection | Action | Expected result and talking point | Recovery |

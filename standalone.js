@@ -356,6 +356,7 @@ function loadPeriod(key){
 }
 async function api(path,b){
  const url=new URL(path,"https://offline.invalid")
+ if(path==="/api/chart")return offlinePlan(b)
  if(path==="/api/followup"){
   return {intent:Object.keys(demoSeed.followups).find(k=>new RegExp(demoSeed.followups[k],"i").test(b.text.trim()))||"route"}
  }

@@ -1,8 +1,10 @@
 # Technical handover · final student prototype
 
+For version 17, start with [the visualisation handover](V17.md). Data Visualisation replaces the primary report entry. Open Report history for formal versions. Earlier release results below describe their original builds.
+
 ## Which copy to use
 
-Send `demo/FPT_PMO_Final_Prototype.html` for a browser-only walkthrough. Download the file before opening it in Chrome or Edge. A mail attachment preview may disable JavaScript. The gold notice identifies the simulation. The source archive `FPT-PMO-Final-Prototype.zip` contains the full implementation and this HTML. Extract it to a writable folder. Use the full application for authoritative results, evidence validation, SQLite persistence and OCR.
+Send `demo/FPT_PMO_Final_Prototype.html` for a browser-only walkthrough. Download the file before opening it in Chrome or Edge. A mail attachment preview may disable JavaScript. The gold notice identifies the simulation. The source archive `FPT-PMO-Prototype-v17.zip` contains the full implementation and this HTML. Extract it to a writable folder. Use the full application for authoritative results, evidence validation, SQLite persistence and OCR.
 
 ## Windows setup
 

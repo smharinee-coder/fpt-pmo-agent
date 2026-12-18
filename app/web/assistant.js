@@ -9,6 +9,7 @@ function remember(entry){
  save()
 }
 function starterButtons(){
+ if(ui.tab==="visual")return ["Explain the chart","Show the underlying figures","Plot SPI against CPI","Compare project margins","Download this visualisation"].map(text=>btn("ask",text,{text}))
  const questions=[btn("inspect","Inspect current view",{},"","search")]
  if(ui.tab==="worklogs"&&ui.scope!==portfolio)questions.push(btn("ask","Explain effort variance",{text:"Explain the effort variance"}))
  if(ui.tab==="documents"&&ui.scope!==portfolio)questions.push(btn("ask","Find acceptance",{text:"Find customer acceptance confirmation"}))
@@ -89,6 +90,7 @@ async function ask(text,interpret=false){
  if(!text.trim())return
  if(!ui.open)showChat(true)
  const kind=ui.kind
+ if(!ui.live&&!interpret&&await chartQuestion(text))return
  if(ui.live||interpret||/last quarter|spent more effort|spend more effort|mixed confirmation|^interpret .* reply$|draft commentary|suggest wording/i.test(text)){
   let item
   try{

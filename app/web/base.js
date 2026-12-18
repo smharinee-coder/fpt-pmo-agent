@@ -37,7 +37,7 @@ const tabs={
  overview:["Project Overview","grid"],tickets:["Issues and Tickets","list"],milestones:["Delivery and Milestones","flag"],
  daily:["Daily and Weekly Reports","date"],worklogs:["Worklogs and Resources","time"],quality:["Quality Control","shield"],
  financial:["Financial Information","chart"],risks:["Risks and Issues","warn"],documents:["Supporting Documents","evidence"],
- org:["Organisation Chart","tree"],requests:["Information Requests","inbox"],reports:["Management Reports","report"],
+ org:["Organisation Chart","tree"],requests:["Information Requests","inbox"],visual:["Data Visualisation","chart"],reports:["Management Reports","report"],
  audit:["Audit History","activity"],diagnostics:["Agent Connections and Diagnostics","plug"]
 }
 const types={margin:"Margin",evm:"Earned Value Management",comprehensive:"Comprehensive"}
@@ -73,6 +73,9 @@ const reportURL=(kind,id,v,fmt,download=false)=>"/api/report/"+encodeURIComponen
 
 // Definitions are attached to headings, never repeated down a column.
 const definitions={
+ "Schedule and cost efficiency":"SPI compares earned value to plan. CPI compares it to actual cost.",
+ "Effort variance":"Actual minus planned hours. A positive result is excess effort.",
+ "Cumulative inputs":"Use the recorded budget and period-end cumulative values. Never sum consecutive snapshots.",
  "Evidence recommendation":"Illustrative deterministic advice only. The PMO must choose a valid source and record a reason. No Jira record is changed and no financial decision or report is automatically approved.",
  "PMO Review Status":"Shows whether information or a decision remains open. Project health is assessed separately. Awaiting response means the request has already been sent.",
  "Reported health":"The project manager’s latest recorded assessment for this period. Compare it with the financial evidence before reporting.",

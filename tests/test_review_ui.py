@@ -114,6 +114,7 @@ def test_review_transitions(workspace):
     ui.decide(p,"Accept information",root=ui.CHAT)
     ui.check(p,"No PMO review required")
     ui.click(p,"Close assistant",ui.CHAT)
+    ui.nav(p,ui.FIN)
     ui.click(p,"Draft report")
     ui.nav(p,"Project Overview")
     ui.check(p,"Review report","Needs PMO review")

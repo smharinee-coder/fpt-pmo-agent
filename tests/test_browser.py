@@ -171,6 +171,7 @@ def test_presentation_recovery(page):
     p.set_viewport_size({"width": 1280, "height": 800})
     for trial in range(2):
         overview_coverage(p, "4/6 fields")
+        nav(p, FIN)
         click(p, "Draft report")
         decide(p, "Record review")
         check(p, "Reviewed")

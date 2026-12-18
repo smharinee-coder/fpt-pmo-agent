@@ -1,5 +1,5 @@
 """Single-process, loopback-only UI for the synthetic portfolio. No remote clients."""
-from . import interpretation, provider, screen, recommendation
+from . import interpretation, provider, screen, recommendation, charts
 from starlette.concurrency import run_in_threadpool
 from . import periods, project_data, requirements, supplementary, orgchart, planner
 from .financial_history import scoped_replies
@@ -554,9 +554,13 @@ def create_app(folder=ROOT / "data" / "dashboard"):
             return bundle
         return access(assemble, period)
 
+    @app.post("/api/chart", response_model=charts.Spec)
+    def chart(query: charts.Selection):
+        return access(lambda db, token: charts.plan(query, reports.projects(db, data["viewer"], "portfolio")), query.period)
+
     @app.get("/api/periods")
     def calendar_options():
-        return dict(default=periods.DEFAULT, assessment=periods.ASSESSMENT, latest_close=periods.CLOSE,
+        return dict(charts=charts.catalogue(), default=periods.DEFAULT, assessment=periods.ASSESSMENT, latest_close=periods.CLOSE,
                     periods=[periods.select(key) for key in periods.IDS])
 
     @app.get("/api/projects")
