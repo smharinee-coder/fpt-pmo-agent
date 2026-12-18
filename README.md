@@ -244,7 +244,7 @@ This example walks through the November 2026 margin workflow end to end.
 
 **3. Collect Beta's cost.** Under **Information Requests**, draft the request. Review the recipient, field, and message body, then approve the specific version. Confirm **Simulate delivery**. When the reply arrives in the Inbox, select **Confirmed cost** (USD 68,000). The partial reply (USD 70,000 estimate) demonstrates why unconfirmed values are excluded. The portfolio moves to **5/6**.
 
-**4. Resolve the Gamma conflict.** Select Gamma and repeat the outreach steps. After Finance confirmation arrives with a CSV attachment, both the Jira value (USD 100,000) and the Finance value (USD 120,000) remain visible. Select USD 120,000 and enter the documented reason (change order CO-17). The portfolio reaches **6/6**.
+**4. Resolve the Gamma conflict.** Select Gamma and repeat the outreach steps. After Finance confirmation arrives with a CSV attachment, both the Jira value (USD 110,000) and the Finance value (USD 120,000) remain visible. Select USD 120,000 and enter the documented reason (change order CO-17). The portfolio reaches **6/6**.
 
 **5. Draft and approve the report.** Select **All projects → Financial Information**. Ask the assistant "Generate a November portfolio margin report". Open **Management Reports**, record review, and confirm approval. The figures are USD 300,000 revenue, USD 252,000 cost, and **16.00%** weighted margin. Download as HTML or JSON. Release is a local simulation.
 
