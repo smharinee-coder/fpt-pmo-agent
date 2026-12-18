@@ -1,10 +1,10 @@
 # FPT PMO Agent
 
-A local web application that assists a Project Management Office in collecting financial evidence, detecting information gaps, and producing versioned management reports for a synthetic IT services portfolio.
+A local PMO workspace that closes information gaps around Jira and consolidates evidence into versioned management reports for a synthetic IT services portfolio.
 
-Jira provides official revenue and schedule data, but actual costs, earned value figures and qualitative project context routinely arrive late, conflict, or are assigned to the wrong owner. This application models that collection problem: it identifies which fields are missing or conflicting, routes requests to the right contact (including acting delegates during leave), applies human approval gates before any simulated delivery, and assembles a traceable management report once every required field is resolved.
+The prototype models the PMO's work when Jira lacks information needed for management reporting. It retrieves Jira, CSV and message evidence, identifies missing or unresolved information, routes requests to the appropriate owner or acting delegate, and consolidates evidence for reporting. The PMO retains approval authority. The application does not establish whether real Jira data is true or standardise organisation-wide KPIs.
 
-The backend is a deterministic Python server. The conversational assistant uses a rule-based intent router. All Jira, Teams and Outlook interactions are simulated using packaged fixtures. No external service, Microsoft account, or AI model is required to run the application.
+The default backend and conversational assistant are deterministic. All Jira, Teams and Outlook interactions use packaged synthetic fixtures. No external service, Microsoft account, or AI model is required for the local demonstration.
 
 ---
 
@@ -45,115 +45,111 @@ The backend is a deterministic Python server. The conversational assistant uses 
 | **Owner and delegate routing** | Resolves the accountable contact per field using org chart rules; falls back to an authorised delegate or project manager when the owner is on leave |
 | **Bundled outreach** | Groups multiple open fields for the same contact into a single draft request |
 | **Human approval gates** | Every request requires explicit PMO draft → approve → send steps; editing a draft invalidates approval and increments the version |
-| **Simulated delivery** | Approval logs a local simulation; no message leaves the application |
+| **Simulated delivery** | A separate PMO send action follows approval; no message leaves the application |
 | **Conflict resolution** | Competing eligible values (e.g. Jira vs Finance revenue) are held open until the PMO selects one with a documented reason |
 | **Evidence fingerprinting** | Each workflow step records a SHA-256 snapshot of the source evidence; a changed snapshot blocks further progress and requires reassessment |
 | **Versioned reports** | Reports follow draft → review → approve → release; each version is immutable; approval requires a complete, reviewed, current snapshot |
 | **Three report types** | Margin (revenue, actual cost, profit, weighted margin), EVM (BAC, PV, EV, AC, SPI, CPI, EAC, VAC, hidden issues), Comprehensive (financial + qualitative context) |
 | **Supplementary collection** | PMO can raise required or optional information items (effort variance, customer acceptance, recovery plans, custom topics) and collect evidence through the same request workflow |
-| **Deterministic assistant** | Rule-based intent router answers gap, metric, and report questions; routes consequential actions back to the workspace controls |
+| **Assistant and proposals** | Default local rules answer gap, metric and report questions; optional Work IQ interpretation returns bounded proposals, not decisions |
+| **Screenshot inspection** | Synthetic PNG/JPEG inspection and optional Windows OCR return candidate text only, not accepted evidence |
 | **Audit trail** | Every workflow step, request decision, reply, resolution and report event is recorded in SQLite with UTC timestamps and content digests |
 
 ---
 
 ## System architecture
 
+The FastAPI backend retrieves evidence, validates proposed actions, manages human decisions and calculates reports. The assistant supports the PMO; it cannot approve requests or release reports.
+
 ```mermaid
-graph TD
-    Browser["Browser\nSingle-page app\napp/web/"] -->|REST over loopback| API
+flowchart TD
+    PMO["PMO user"] --> UI["Web workspace and assistant"]
+    UI <-->|"Local REST API"| API["FastAPI — dashboard.py"]
 
-    subgraph API["FastAPI server · app/dashboard.py"]
-        Router["Request router"]
-        Chat["Intent router\napp/planner.py"]
-        Controller["Workflow controller\napp/workflow.py"]
-        Collection["Collection engine\napp/collection.py"]
-        Reports["Report service\napp/reports.py"]
+    subgraph Core["Python backend"]
+        API --> Assistant["Local chat and proposal interpretation"]
+        API --> Workflow["Evidence collection and workflow engine"]
+        API --> Reporting["Report snapshots and calculations"]
+        Workflow --> Data["Evidence retrieval and validation"]
+        Reporting --> Data
     end
 
-    Router --> Chat
-    Router --> Controller
-    Router --> Collection
-    Router --> Reports
-
-    subgraph Data["Data layer"]
-        SQLite["SQLite\nWorkflows, steps, requests,\nreplies, reports, audit"]
-        Fixtures["Fixtures\nJira, documents, messages,\norg chart, routing rules"]
-    end
-
-    Controller --> SQLite
-    Collection --> SQLite
-    Reports --> SQLite
-    Controller --> Fixtures
-    Collection --> Fixtures
-
-    subgraph Calc["Calculation modules"]
-        Margin["app/margin.py\nRevenue · cost · profit"]
-        EVM["app/evm.py\nSPI · CPI · EAC · VAC"]
-        OrgChart["app/orgchart.py\nOwner · delegate · escalation"]
-    end
-
-    Controller --> Margin
-    Controller --> EVM
-    Controller --> OrgChart
-
-    subgraph Optional["Optional · not active by default"]
-        WorkIQ["Microsoft Work IQ\napp/workiq.py · app/copilot.py\nRequires tenant config and credits"]
-    end
-
-    Controller -.->|"Interchangeable model interface\nMockModel active by default"| Optional
+    Assistant -.->|"Optional proposal inference"| WorkIQ["Microsoft Work IQ REST<br/>Approval-gated · live unverified"]
+    API -.->|"Synthetic image inspection"| OCR["Screenshot inspection<br/>Optional Windows OCR"]
+    Data --> Fixtures[("Synthetic Jira, CSV, messages<br/>and routing fixtures")]
+    Data <--> DB[("SQLite<br/>Evidence, requests, decisions and reports")]
+    Workflow --> DB
+    Reporting --> DB
+    API --> Export["HTML / JSON report output"]
 ```
 
-**Boundaries:**
-- The server binds to `127.0.0.1` only. All state mutations require the `X-PMO: local` header and a same-origin check.
-- `MockModel` (deterministic rules) is the active model. The `Copilot` adapter in `app/copilot.py` connects to Microsoft Work IQ but requires a configured Entra tenant, delegated permissions, and confirmed synthetic isolation before use. It has never been validated against the live service.
-- Jira, Teams and Outlook are simulated entirely through packaged JSON/CSV fixtures.
+- **Assistant:** the default chat router is deterministic (`/api/action`). A separate interpretation endpoint (`/api/interpret`) returns validated proposals using local rules or optional Microsoft Work IQ. Proposals cannot themselves approve, send or release anything.
+- **Workflow:** the Python state machine constrains actions, checks evidence fingerprints, resolves routing and records approval decisions. The deterministic `MockModel` selects allowed workflow actions; calculations are performed in Python.
+- **Data:** fixtures simulate the source systems; SQLite stores evidence and decisions per reporting period. Jira records are not edited.
+- **Boundaries:** the server binds to loopback, checks local request headers and rejects mismatched origins. Teams/Outlook delivery and report release are local simulations. The optional dashboard Work IQ provider requires signed administrator approval, isolated synthetic data, delegated Entra access and available capacity. It is not a deployed Copilot Studio agent.
+
+The diagram describes the server-backed prototype. The separate standalone HTML demonstration simulates the backend in the browser and does not provide the same server-side enforcement.
 
 ---
 
 ## Workflow
 
-### Downstream: information collection
+### Downstream — information collection
+
+The PMO can collect missing financial fields and additional information required for a report, including context that is not represented by a blank Jira field.
 
 ```mermaid
-sequenceDiagram
-    participant PMO
-    participant App
-    participant Evidence as Evidence sources<br/>(Jira / CSV / message)
-    participant Owner as Field owner / delegate
+flowchart TD
+    Start["Select project, period and information needs"] --> Inspect["Inspect Jira views and other available evidence"]
+    Inspect --> Gap{"Information need unresolved?"}
+    Gap -->|"No"| Ready[("Resolved evidence and source references")]
+    Gap -->|"Yes"| Action{"Next action?"}
 
-    PMO->>App: Start portfolio assessment
-    App->>Evidence: Retrieve Jira, document, message sources
-    App-->>PMO: Show gaps (missing / stale / conflicting)
-    PMO->>App: Draft outreach request
-    App-->>PMO: Show proposed recipient, fields, body
-    PMO->>App: Approve request (version locked)
-    PMO->>App: Confirm simulated delivery
-    Owner-->>App: Reply received (simulated)
-    App->>App: Validate sender, period, currency, ownership
-    App-->>PMO: Show accepted or excluded reply, updated gap count
-    alt Conflict remains
-        PMO->>App: Select reference with documented reason
-    end
-    App-->>PMO: All fields resolved, totals available
+    Action -->|"Resolve financial conflict"| Choice["PMO selects source and records reason"]
+    Choice --> Inspect
+    Action -->|"Review existing context"| Accept{"PMO accepts evidence?"}
+    Action -->|"Request missing evidence"| Route["Identify owner or authorised delegate<br/>Clarify uncertain ownership"]
+    Route --> Draft["Draft request · bundle compatible items"]
+    Draft --> Approve{"PMO approves this version?"}
+    Approve -->|"Edit"| Draft
+    Approve -->|"Decline"| Pending["Keep gap open · no delivery"]
+    Approve -->|"Approve"| Send["PMO confirms simulated delivery"]
+    Send --> Reply["Receive simulated response"]
+    Reply --> Valid{"Response passes validation?"}
+    Valid -->|"No"| Reply
+    Valid -->|"Yes · financial"| Store["Record candidate evidence"]
+    Valid -->|"Yes · supplementary"| Accept
+    Accept -->|"Decline / clarify"| Draft
+    Accept -->|"Accept"| Store
+    Store --> Inspect
 ```
 
-### Upstream: reporting
+**Outcome:** evidence and source references are collected, with outstanding gaps and PMO decisions visible. Invalid responses leave requests awaiting valid replies. Valid financial replies enter revalidation; supplementary evidence requires explicit PMO acceptance, including candidates already found in local sources. Grouped financial clarification can be required before a conflict is eligible for resolution. Declined requests remain unsent unless the PMO chooses to redraft.
+
+### Upstream — management reporting
+
+Reporting uses the evidence collected downstream. PMOs can prepare an incomplete draft, but unresolved required information prevents approval and release.
 
 ```mermaid
-sequenceDiagram
-    participant PMO
-    participant App
+flowchart TD
+    Start["Select report type, scope and period"] --> Read[("Current evidence and accepted context")]
+    Read --> Calc["Build snapshot and calculate metrics<br/>Margin, EVM or comprehensive"]
+    Calc --> Draft[("Save immutable report draft")]
+    Draft --> Review["PMO reviews figures, sources and commentary"]
+    Review --> Gate{"Complete, current and reviewed?"}
 
-    PMO->>App: Draft report (snapshot taken)
-    App-->>PMO: Show resolved/required count, commentary
-    PMO->>App: Record review
-    PMO->>App: Approve version
-    App->>App: Check: complete, reviewed, current snapshot
-    PMO->>App: Release (simulated local only)
-    PMO->>App: Export HTML or JSON
+    Gate -->|"Missing required evidence"| Collect["Return to downstream collection"]
+    Collect --> Read
+    Gate -->|"Stale or needs revision"| Read
+    Gate -->|"Yes"| Approve{"PMO approves version?"}
+    Approve -->|"Reject / edit"| Read
+    Approve -->|"Approve"| Release["PMO confirms release · local simulation"]
+    Release --> Outcome["Outcome · approved management report"]
+
+    Draft -.->|"Download saved version"| Export["HTML / JSON export"]
 ```
 
-Each approval step checks that the version is complete, that the evidence snapshot matches the current database state, and that the transitions are in order. Editing commentary, changing evidence, or approving an outdated version requires starting from a new draft.
+**Outcome:** a versioned management report with calculations, source evidence, limitations and approval records. Portfolio totals are withheld when required inputs are unresolved. Approval requires a complete, current, reviewed version; release requires that version to be approved and still current. Evidence changes or commentary edits require a new draft. HTML/JSON export is independent of release and can include an unapproved draft.
 
 ---
 
@@ -167,8 +163,8 @@ Each approval step checks that the version is complete, that the evidence snapsh
 | Calculations | Python `decimal` with `ROUND_HALF_UP` |
 | Authentication (optional adapter) | MSAL 1.40, delegated Entra sign-in |
 | HTTP client (optional adapter) | Requests 2.34 |
-| Image processing | Pillow 13.0 (available, not currently used in core flow) |
-| Cryptography | cryptography 51.0 (available for future use) |
+| Image processing | Pillow 13.0; optional Windows OCR |
+| Cryptography | cryptography 51.0 (signed Work IQ approval validation) |
 | Testing | pytest 9.2, optional Playwright (browser tests) |
 | Frontend | Vanilla JS, single HTML page served as a static asset |
 
@@ -211,9 +207,19 @@ Open `http://127.0.0.1:8000` in Chrome or Edge. Stop the server with `Ctrl+C`.
 
 The first request seeds a fresh SQLite database under `data/dashboard/`. Use **Reset demo** in the navigation bar to archive the current run and start again from the initial state.
 
+### Standalone demonstration
+
+To build the browser-only synthetic demo from the repository root:
+
+```bash
+python build_demo.py
+```
+
+Open `demo/FPT_PMO_Final_Prototype.html` in a browser. This simulates the backend and is distinct from the server-backed application.
+
 ### Environment variables
 
-No environment variables are required for the standard demonstration. The optional Microsoft Work IQ adapter uses the following:
+No environment variables are required for the standard demonstration. Optional integration settings:
 
 | Variable | Purpose |
 |---|---|
@@ -221,8 +227,10 @@ No environment variables are required for the standard demonstration. The option
 | `PMO_CLIENT_ID` | Registered desktop application GUID |
 | `PMO_TEST_USER_OID` | Isolated test user Object ID |
 | `PMO_SYNTHETIC_ISOLATION` | Must be set to `confirmed` before any live call |
+| `PMO_APPROVAL` | Path to signed administrator approval manifest for dashboard Work IQ proposals |
+| `PMO_OCR` | Set to `windows` on a supported Windows system to opt into local OCR for synthetic screenshots |
 
-See [`docs/MICROSOFT_COPILOT.md`](docs/MICROSOFT_COPILOT.md) for full setup requirements.
+See [`docs/MICROSOFT_COPILOT.md`](docs/MICROSOFT_COPILOT.md) for Work IQ pilot prerequisites. The dashboard provider additionally enforces signed approval in `app/provider.py`. Copilot Studio access or a Microsoft 365 Copilot licence alone does not establish these prerequisites.
 
 ---
 
@@ -254,7 +262,10 @@ fpt-pmo-agent/
 │   ├── report_output.py    # HTML and JSON rendering for PMO and senior audiences
 │   ├── margin.py           # Evidence validation and margin calculations (Decimal)
 │   ├── evm.py              # Earned value calculations: SPI, CPI, EAC, VAC, status
-│   ├── planner.py          # Model interface, MockModel, interpret() grammar
+│   ├── planner.py          # Constrained model interface and deterministic MockModel
+│   ├── interpretation.py   # Bounded, validated read-only proposals
+│   ├── provider.py         # Approval-gated Work IQ proposal provider
+│   ├── screen.py           # Synthetic screenshot inspection and optional OCR
 │   ├── copilot.py          # Optional Microsoft Work IQ adapter (not active by default)
 │   ├── workiq.py           # Entra sign-in and Work IQ REST transport
 │   ├── orgchart.py         # Owner and delegate routing from org chart rules
@@ -269,9 +280,11 @@ fpt-pmo-agent/
 │   └── web/                # Static frontend: HTML, CSS, JS
 ├── fixtures/               # Synthetic Jira, message, CSV, org chart and routing data
 ├── templates/              # Calculation templates: margin_v1, evm_v1, comprehensive_v1
-├── tests/                  # pytest suite (148 collected; browser tests require Playwright)
+├── tests/                  # pytest suite; browser tests require Playwright
 ├── examples/               # Pre-generated sample reports; regenerate with examples/generate.py
 ├── docs/                   # Detailed setup, workflow and integration guides
+├── build_demo.py           # Build self-contained browser demonstration
+├── standalone.js           # Simulated browser-only backend
 └── requirements.txt
 ```
 
@@ -298,7 +311,7 @@ Save browser screenshots to `docs/screenshots/` during the browser run:
 PMO_SCREENSHOTS=1 pytest -q tests/test_browser.py
 ```
 
-**Verified results** (from `docs/EVALUATION.md`):
+**Documented demo results** (from `docs/EVALUATION.md`):
 
 | Scenario | Result |
 |---|---|
@@ -326,12 +339,14 @@ These results are specific to the packaged synthetic fixtures and the determinis
 | Human approval gates and audit trail | Implemented |
 | Simulated Jira, Teams and Outlook | Simulated via fixtures — no network calls |
 | Conversational assistant (intent router) | Implemented — deterministic rule-based, not a language model |
-| Microsoft Work IQ adapter | Code present in `app/copilot.py` / `app/workiq.py`; **not tested against the live service** |
+| Microsoft Work IQ adapter | Optional REST adapter and approval-gated proposal provider; **live service unverified** |
+| Copilot Studio integration | Not implemented as a deployed Copilot Studio agent |
 | Enterprise authentication | Not implemented — single synthetic PMO identity in fixtures |
-| Screenshot / document analysis | Not implemented |
+| Screenshot inspection | Synthetic image validation and optional Windows OCR; candidate text only |
+| Document analysis | Structured CSV evidence supported; general PDF/document understanding not implemented |
 | Production deployment | Not applicable — loopback only |
 
-All financial figures, project names, identities, and org chart entries are synthetic. The application does not connect to any Jira instance, send any message, or write outside the local `data/` directory. The SQLite audit log is not tamper-proof; it records decisions for demonstration purposes only.
+All financial figures, project names, identities, and org chart entries are synthetic. The default server demonstration does not connect to any Jira instance or send any message; workspace state is stored locally under `data/`. The separately enabled Work IQ provider is an external inference path subject to its own approval and isolation requirements. The SQLite audit log is not tamper-proof; it records decisions for demonstration purposes only.
 
 ---
 
