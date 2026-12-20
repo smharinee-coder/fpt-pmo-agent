@@ -21,41 +21,70 @@ function metrics(kind,scope){
 }
 function comparison(kind,scope){
  const evm=kind==="evm"
- return table(evm?["Project","PM status","EVM status","SPI","CPI","Readiness","Inputs"]:["Project","Revenue","Actual cost","Profit","Margin","Readiness"],ids(scope).map(id=>{
+ return table(evm?["Project","Status","Calculated health","SPI","CPI","Readiness","Inputs"]:["Project","Revenue","Actual cost","Profit","Margin","Readiness"],ids(scope).map(id=>{
   const p=data[kind].summary.projects[id],m=p.metrics
-  return evm?[projectButton(id)+(p.hidden_issue?hint("Reported Green, calculated EVM Red. Need PM review."):""),tag(p.reported_status),tag(p.calculated_status),esc(m?.spi??"—"),esc(m?.cpi??"—"),fieldCount(kind,id),
+  return evm?[projectButton(id)+(p.hidden_issue?hint("Reported Green, calculated EVM Red. PMO review recommended."):""),tag(p.reported_status),tag(p.calculated_status),esc(m?.spi??"—"),esc(m?.cpi??"—"),fieldCount(kind,id),
    details("BAC / PV / EV / AC",data.evm.required_fields.map(f=>hint(fields[f]+" · "+money(p.values[f]))).join("")+hint("EAC "+money(m?.eac)+" · VAC "+money(m?.vac)))]:
    [projectButton(id),money(p.values.revenue),money(p.values.actual_cost),money(m?.margin),pct(m?.percent),fieldCount(kind,id)]
  }))
 }
-function financial(){
+function evidenceReview(){
  const kind=ui.kind, state=data[kind],evm=kind==="evm"
- const list=ids().map(id=>gapCards(kind,id)).join("")
- return actions(segment({margin:types.margin,evm:types.evm},kind,"kind")+openView("visualisations","PMO Visualisations",ui.scope,kind))+
- card(title(ui.scope)+" · "+fieldCount(kind),metrics(kind,ui.scope)+comparison(kind,ui.scope),
- openView("visualisations","Generate visualisation",ui.scope,kind,"primary"),evm?"Cumulative values · "+data.margin.context.cutoff+" · Calculated "+((ui.scope===portfolio?state.summary.totals:state.summary.projects[ui.scope].metrics)?.status||"pending"):"USD · period flows")+
- (evm?card("Schedule and cost performance",quadrant()+content(hint(state.summary.assumptions)),"","Reference lines at 1.0 · dot colours use the configured EVM bands"):"")+
- (list?card("Outstanding evidence",content(list)):"")+
+ return card(title(ui.scope)+" · "+fieldCount(kind),metrics(kind,ui.scope)+comparison(kind,ui.scope),
+ draftReport(kind,ui.scope),evm?"Cumulative values · "+data.margin.context.cutoff+" · Calculated "+((ui.scope===portfolio?state.summary.totals:state.summary.projects[ui.scope].metrics)?.status||"pending"):"USD · period flows")+
+ (evm?card("Schedule and cost performance",quadrant()+content(details("Calculation rules",hint(state.summary.assumptions))),"","Reference lines at 1.0 · dot colours use the configured EVM bands"):"")+
  card("Evidence explorer",table(["Reference","Project","Field","Period","USD","Validation"],state.evidence.filter(e=>ids().includes(e.project)).map(e=>[
- esc(e.ref)+hint(e.source),esc(title(e.project)),esc(fields[e.field])+hint(e.kind),esc(e.period),money(e.amount),tag(e.outcome)+hint(e.reason)
- ]))+content(ids().map(id=>Object.values(state.summary.projects[id].decisions).map(d=>note(title(id)+" · "+d.ref+" · "+d.reason)).join("")).join("")))
+ esc(e.ref)+hint(e.source),esc(title(e.project)),esc(fields[e.field])+hint(e.kind),esc(shortPeriod(e.period)),money(e.amount),tag(e.outcome)+hint(e.reason)
+ ]))+content(ids().map(id=>Object.values(state.summary.projects[id].decisions).map(d=>note(title(id)+" · "+d.ref+" · "+d.reason)).join("")).join("")))+historyTable(kind)
+}
+function reportList(kind,scope){
+ return data[kind].reports.filter(r=>r.scope===scopeKey(kind,scope))
+}
+function draftReport(kind,id){
+ return btn("report","Draft report",{kind,id,decision:"draft"},"primary","plus")
+}
+function historyTable(kind){
+ const rows=reportList(kind,ui.scope).map(r=>["v"+r.version,tag(r.status)+(r.current?"":hint("Historical")),r.resolved+"/"+r.required,openView("reports","Open report",ui.scope,kind,"link",r.version)])
+ return rows.length?card("Report history",table(["Version","Status","Coverage",""],rows)):""
+}
+function reportCard(kind,id,version,compact=false){
+ const r=reportList(kind,id).find(x=>x.version===version)
+ if(!r)return note("Report unavailable. Refresh this period.")
+ const choice=(decision,name)=>btn("report",name,{kind,id,version,decision},decision==="approve"||decision==="review"?"primary":"")
+ let controls="",explanation=""
+ if(!r.current)explanation="Historical version. Draft again to use current evidence."
+ else {
+  controls+=choice("edit","Edit commentary")
+  if(r.status==="draft")controls+=choice("review","Record review")
+  if(["draft","reviewed"].includes(r.status))controls+=choice("reject","Reject report")
+  if(r.status==="reviewed"&&r.complete)controls+=choice("approve","Final approval")
+  if(r.status==="approved")controls+=choice("release","Simulate release")
+  if(!r.complete)explanation="Required information is unresolved. Final approval is blocked."
+ }
+ const downloads=["html","json"].map(f=>'<a class="button" download="'+esc(kind+"-"+id+"-"+ui.period+"-v"+version+"."+f)+'" href="'+esc(reportURL(kind,id,version,f,true))+'">'+icon("download")+f.toUpperCase()+'</a>').join("")
+ return '<div class="message-card">'+actions('<b>'+esc(title(id))+' · v'+version+'</b>'+tag(r.status)+tag(r.complete?"Complete":"Incomplete")+(r.current?"":tag("Historical")))+
+ hint(types[kind]+" · "+data.margin.month+" · cutoff "+data.margin.context.cutoff+" · "+r.resolved+"/"+r.required+" covered")+ (r.text?note(r.text):"")+
+ (explanation?note(explanation):"")+actions(controls+downloads+(compact?openView("reports","Open report",id,kind,"link",version):"")+
+ (!r.complete&&r.current?openView("requests","Review outstanding evidence",id,kind):""))+'</div>'
+}
+function reportsView(){
+ const k=ui.kind,id=ui.scope,list=reportList(k,id),r=list.find(v=>v.version===ui.version)||list[0]
+ const options=actions(segment(types,k,"kind")+draftReport(k,id))
+ const x=ids().map(id=>data.extra[id].readiness)
+ const checks=x.reduce((a,b)=>[a[0]+b.accepted,a[1]+b.required,a[2]+b.optional_outstanding+b.recommendations],[0,0,0])
+ const coverage=k==="comprehensive"?strip([["Margin",fieldCount("margin")],["EVM",fieldCount("evm")],["Context accepted",checks[0]+"/"+checks[1]],["Optional open",checks[2]]]):metrics(k,id)
+ return options+card("Current readiness",coverage,openView("requests","Inspect inputs",id,k),(k==="comprehensive"?"":fieldCount(k)+" · ")+"Live data · separate from frozen versions")+
+ (!r?empty("No report yet","Generate a draft for this scope and period."):card(types[k]+" report",reportCard(k,id,r.version)+
+ '<iframe title="Report preview" sandbox="allow-same-origin" src="'+esc(reportURL(k,id,r.version,"html"))+'"></iframe>',
+ actions(pick("Version",list.map(v=>[v.version,"v"+v.version+" · "+label(v.status)+(v.current?"":" · Historical")]),r.version)+pick("Audience",[["pmo","PMO review"],["senior","Senior management"]],ui.audience))))
 }
 function portfolioFinancialSummary(){
- const estimates={P001:{revenue:144000,cost:96000,budget:1200000},P002:{revenue:108000,cost:72000,budget:900000},P003:{revenue:120000,cost:80000,budget:1000000}}
- const rows=allIds().map(id=>{
-  const margin=data.margin.summary.projects[id],evm=data.evm.summary.projects[id],fallback=estimates[id]||{revenue:100000,cost:70000,budget:1000000}
-  const revenue=margin.values.revenue??fallback.revenue
-  const cost=margin.values.actual_cost??fallback.cost
-  const budget=evm.values.budget_at_completion??fallback.budget
-  const profit=revenue-cost,marginPct=revenue?profit/revenue*100:0
-  const revenueEstimate=margin.values.revenue==null||margin.gaps.revenue==="conflict"
-  const costEstimate=margin.values.actual_cost==null||margin.gaps.actual_cost==="conflict"
-  const utilisation=budget?Number(evm.values.actual_cost_to_date??budget*.6)/budget*100:0
-  const cell=(value,estimated)=>money(value)+(estimated?'<small class="synthetic-estimate">Synthetic estimate</small>':"")
-  return [projectButton(id),cell(revenue,revenueEstimate),cell(cost,costEstimate),money(profit),pct(marginPct),money(budget),
-   money(evm.values.actual_cost_to_date??budget*.6),num(utilisation,1)+"%",tag(data.overview[id].records[0].reported_status)]
+ const rows=ids().map(id=>{
+  const p=data.margin.summary.projects[id],e=data.evm.summary.projects[id]
+  const cell=(v,format=money)=>v==null?"Pending":format(v)
+  return [projectButton(id),cell(p.values.revenue),cell(p.values.actual_cost),cell(p.metrics?.margin),cell(p.metrics?.percent,pct),cell(e.values.budget_at_completion),cell(e.values.actual_cost_to_date)]
  })
- return card("Portfolio financial summary",table(["Project","Revenue","Actual cost","Profit","Margin","Approved budget","Cost to date","Budget used","PM status"],rows,"portfolio-finance"),"","USD · "+data.margin.month+" · synthetic estimates fill unresolved figures")
+ return card("Portfolio financial summary",table(["Project","Revenue","Actual cost","Profit","Margin","Budget at completion","Cost to date"],rows,"portfolio-finance"),"","USD · validated inputs only")
 }
 const visualAudiences={bom:"Board of Management (BOM)",bod:"Board of Directors (BOD)",client:"Client",director:"Project Director"}
 function evidenceGaps(id){
@@ -137,11 +166,11 @@ function visualMetricRows(rows,audience){
  return [base[0],["Total budget",money(budget)],["Total cost to date",money(actualToDate)],["Budget utilisation",utilisation],base[1]]
 }
 function visualDashboard(){
- const rows=visualizationRows(),audience=ui.audience
+ const rows=visualizationRows(),audience=ui.statementAudience||"bom"
  const portfolioScope=ui.scope===portfolio
  const headline={bom:portfolioScope?"Portfolio performance statement":"Project performance statement",
   bod:portfolioScope?"Board performance and governance":"Project governance statement",
-  client:"Delivery progress statement",director:"Project control statement"}[audience]||"PMO performance statement"
+  client:"Delivery progress statement",director:"Project control statement"}[audience]||"Performance Statement"
  const metrics=visualMetricRows(rows,audience)
  const progressChart=visualBars(rows,row=>row.overview.progress_pct,"Project delivery progress",value=>num(value,0)+"%")
  const statusChart=visualStatus(rows)
@@ -151,11 +180,11 @@ function visualDashboard(){
  const taskChart=visualStatusCounts(tickets,["Completed","Blocked","Open"],"status")
  const riskSummary=riskChart(rows),workload=workloadChart(rows)
  const summaryCards='<div class="viz-kpis">'+metrics.map(([name,value])=>'<div class="viz-kpi"><span>'+esc(name)+'</span><strong>'+esc(value)+'</strong></div>').join("")+'</div>'
- const statement='<div class="statement-head"><div><small>PMO PERFORMANCE STATEMENT</small><h2>'+esc(headline)+'</h2><p>'+esc(ui.scope===portfolio?"Portfolio":title(ui.scope))+" · "+esc(data.margin.month)+" · "+esc(visualAudiences[audience]||audience)+'</p></div><div class="statement-mark">'+icon("chart")+'<span>Period close<br><b>'+esc(data.margin.context.cutoff)+'</b></span></div></div>'
+ const statement='<div class="statement-head"><div><h2>'+esc(headline)+'</h2><p>'+esc(ui.scope===portfolio?"Portfolio":title(ui.scope))+" · "+esc(data.margin.month)+" · "+esc(visualAudiences[audience]||audience)+'</p></div><div class="statement-mark">'+icon("chart")+'<span>Period close<br><b>'+esc(data.margin.context.cutoff)+'</b></span></div></div>'
  const dashboard='<section class="card visual-dashboard">'+statement+summaryCards+
-  '<div class="viz-grid">'+card("Project health distribution",statusChart)+card("Project delivery progress",progressChart)+
+  '<div class="viz-grid">'+card("Project health distribution",statusChart)+card("Delivery progress by project",progressChart)+
   (audience!=="client"?card("Task status",taskChart)+card("Resource workload",workload)+card("Active risks by severity",riskSummary):"")+
-  (marginChart?card("Margin by project",marginChart):"")+(performanceChart?card("Schedule performance · SPI",performanceChart):"")+'</div>'+ 
+  (marginChart?card("Margin by project",marginChart):"")+(performanceChart?card("Schedule performance · SPI",performanceChart):"")+'</div>'+
   (audience==="client"?'<div class="viz-note">Client view · commercial and internal cost metrics are not included.</div>':"")+
   '</section>'
  return dashboard
@@ -165,15 +194,10 @@ function visualisationError(){
  const rows=incomplete.map(item=>'<div class="evidence-gap"><div><strong>'+esc(title(item.id))+'</strong><small>'+esc(item.id)+'</small></div><ul>'+item.gaps.map(gap=>'<li>'+esc(gap.kind==="comprehensive"?gap.field:(types[gap.kind]+" · "+(fields[gap.field]||label(gap.field))))+' · '+esc(label(gap.reason))+'</li>').join("")+'</ul>'+btn("view","Collect required evidence",{tab:"requests",scope:item.id,kind:item.gaps[0]?.kind||"margin"},"primary","inbox")+'</div>').join("")
  return card("Cannot generate visualisation",'<div class="viz-error"><strong>Required evidence is incomplete or needs PM review.</strong><p>Collect and validate the missing information, then generate this statement again.</p></div>'+rows,"","Coverage check · "+data.margin.month)
 }
-function visualisations(){
- const projectOptions=[[portfolio,"All projects"],...allIds().map(id=>[id,title(id)])]
- const form='<div class="statement-controls">'+
-  '<label>Project'+pick("statementProject",projectOptions,ui.scope)+'</label>'+ 
-  '<label>Statement month'+pick("statementPeriod",calendar.periods.map(p=>[p.id,p.label]),ui.period)+'</label>'+ 
-  '<label>Audience'+pick("Audience",Object.entries(visualAudiences),ui.audience)+'</label>'+ 
-  btn("generateVisualisation","Generate visualisation",{},"primary","chart")+'</div>'
- const selection=card("Statement selection",form,"","Choose a reporting period, project scope and audience")
- if(!ui.generated)return selection+empty("Ready to generate","This visualisation will use validated project data for the selected period and audience.")
- const incomplete=ids().some(id=>evidenceGaps(id).length)
- return selection+(incomplete?visualisationError():visualDashboard())
+
+function statementPanel(){
+ const form='<div class="statement-controls"><label>Audience'+pick("Audience",Object.entries(visualAudiences),ui.statementAudience||"bom")+'</label>'+
+  btn("generateVisualisation","Generate visualisation",{},"","chart")+'</div>'
+ return card("Performance Statement",form,"","Uses the selected project and reporting period")+
+  (ui.generated?(ids().some(id=>evidenceGaps(id).length)?visualisationError():visualDashboard()):"")
 }

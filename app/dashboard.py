@@ -1,5 +1,5 @@
 """Single-process, loopback-only UI for the synthetic portfolio. No remote clients."""
-from . import interpretation, provider, screen
+from . import interpretation, provider, screen, recommendation, charts
 from starlette.concurrency import run_in_threadpool
 from . import periods, project_data, requirements, supplementary, orgchart, planner
 from .financial_history import scoped_replies
@@ -34,6 +34,7 @@ class Command(BaseModel):
     field: str = ""
     text: str = Field(default="", max_length=1500)
     ref: str = ""
+    review_id: str | None = None
     version: int | None = None
     decision: Literal["draft", "edit", "review", "approve", "release", "reject"] = "draft"
     confirm: bool = False
@@ -103,6 +104,9 @@ def state(db, data, token, report_type="margin"):
     for project, wid in ids.items():
         _, _, unit, _, ctx, owners, values = collection.current(db, viewer, wid)
         item_state = summary["projects"][project]
+        item_state["advice"] = {
+            f: recommendation.assess(db, viewer, wid, project, unit, ctx, f, values).model_dump()
+            for f, issue in ctx["gaps"].items() if issue == "conflict"}
         classifications = {f: ctx["gaps"].get(f, "resolved") for f in template.fields}
         item_state.update(owners=owners, currency=unit, decisions=ctx.get("resolutions", {}),
                           routing=ctx["routing"], stale=ctx["stale"], field_status=classifications,
@@ -387,7 +391,7 @@ def execute(db, data, cmd):
         collection.draft(db, actor, wid, cmd.field, data["channels"])
         return {"tab": "Requests"}
     if cmd.action == "resolve":
-        collection.resolve(db, actor, wid, cmd.field, cmd.ref, cmd.text)
+        collection.resolve(db, actor, wid, cmd.field, cmd.ref, cmd.text, cmd.review_id)
     elif cmd.action == "reply":
         message = replies(cmd.report_type, data).get(cmd.ref)
         if not message or message["project"] != cmd.scope:
@@ -519,6 +523,10 @@ def create_app(folder=ROOT / "data" / "dashboard"):
                             answer=str(exc)+" No local retry. Choose Provider & image to switch.")
             raise HTTPException(409,str(exc)) from None
 
+    @app.post("/api/followup", response_model=planner.Intent)
+    def followup(query: planner.FollowUp):
+        return planner.Intent.model_validate_json(planner.MockModel().propose(query.model_dump_json()))
+
     @app.get("/api/workspace")
     def workspace(period: str = periods.DEFAULT):
         selected = dict(data, period=period)
@@ -546,9 +554,13 @@ def create_app(folder=ROOT / "data" / "dashboard"):
             return bundle
         return access(assemble, period)
 
+    @app.post("/api/chart", response_model=charts.Spec)
+    def chart(query: charts.Selection):
+        return access(lambda db, token: charts.plan(query, reports.projects(db, data["viewer"], "portfolio")), query.period)
+
     @app.get("/api/periods")
     def calendar_options():
-        return dict(default=periods.DEFAULT, assessment=periods.ASSESSMENT, latest_close=periods.CLOSE,
+        return dict(charts=charts.catalogue(), default=periods.DEFAULT, assessment=periods.ASSESSMENT, latest_close=periods.CLOSE,
                     periods=[periods.select(key) for key in periods.IDS])
 
     @app.get("/api/projects")

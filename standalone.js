@@ -51,8 +51,8 @@ function update(w){
    }
    const req=s.requests.find(r=>r.project===id),spec=w.specs[k][id]
    p.proposed_requests={}
-  const followUpForConflict=req?.status==="answered"&&spec?.fields.some(field=>p.gaps[field]==="conflict")
-  if(spec&&((!req||req.status==="rejected")&&Object.keys(p.gaps).length||followUpForConflict))
+   const followUpForConflict=req?.status==="answered"&&spec?.fields.length===1&&p.gaps[spec.fields[0]]==="conflict"
+   if(spec&&((!req||req.status==="rejected")&&Object.keys(p.gaps).length||followUpForConflict))
     p.proposed_requests[spec.recipient]=spec.fields
    if(req?.status==="sent")for(const {option,message} of spec.options)
     if(!s.inbox.some(m=>m.ref===message.ref))s.available.push(option)
@@ -115,7 +115,13 @@ function financialAction(w,b,k,id){
  if(b.action==="resolve"){
   check(p.state==="awaiting_conflict_resolution"&&p.gaps[b.field]==="conflict"&&b.text.trim())
   const chosen=Object.entries(p.references[b.field]).find(([,refs])=>refs.includes(b.ref))
-  check(chosen,"Select an eligible source.")
+  const review=p.advice?.[b.field]
+  check(review&&(!b.review_id||b.review_id===review.review_id),"Review changed. Refresh the evidence.")
+  check(chosen&&review.candidates.includes(b.ref)&&s.evidence.some(e=>e.ref===b.ref&&e.project===id&&
+   e.period===b.period&&e.currency===p.currency&&e.field===b.field&&e.amount===chosen[0]&&e.outcome!=="Excluded"),"Select an eligible source.")
+  const disposition=!review.recommended_ref?"abstained":chosen[0]===review.value?"accepted":"overridden"
+  s.audit.unshift({time:now(),action:"evidence review",project:id,detail:{recommendation:copy(review),disposition,actor:w.margin.viewer,ref:b.ref,reason:b.text}})
+  delete p.advice[b.field]
   p.decisions[b.field]={amount:chosen[0],reason:b.text,ref:b.ref,options:copy(p.references[b.field])}
   p.values[b.field]=chosen[0];delete p.gaps[b.field]
   for(const e of s.evidence.filter(e=>e.project===id&&e.field===b.field&&e.period===b.period&&e.outcome!=="Excluded")){
@@ -144,6 +150,12 @@ function financialAction(w,b,k,id){
    if(conflict)p.gaps[e.field]="conflict"
    else{p.values[e.field]=e.amount;delete p.gaps[e.field]}
    s.evidence.push({...e,outcome:conflict?"Conflict":"Accepted",reason:conflict?"PMO review required":""})
+  }
+  for(const [field,review] of Object.entries(entry.advice||{})){
+   const refs=Object.values(p.references[field]).flat()
+   check(review.candidates.length===refs.length&&review.candidates.every(ref=>refs.includes(ref)),"Evidence changed.")
+   check(!review.recommended_ref||items.some(e=>e.ref===review.recommended_ref&&e.amount===review.value&&e.field===field))
+   p.advice[field]={...copy(review),received:now(),method:"Browser simulation · deterministic fixture rules"}
   }
   req.status="answered"
   invalidate(w,id,k)
@@ -345,6 +357,10 @@ function loadPeriod(key){
 }
 async function api(path,b){
  const url=new URL(path,"https://offline.invalid")
+ if(path==="/api/chart")return offlinePlan(b)
+ if(path==="/api/followup"){
+  return {intent:Object.keys(demoSeed.followups).find(k=>new RegExp(demoSeed.followups[k],"i").test(b.text.trim()))||"route"}
+ }
  if(path==="/api/periods")return copy(demoSeed.calendar)
  const key=b?.period||url.searchParams.get("period"),w=loadPeriod(key)
  if(!b){

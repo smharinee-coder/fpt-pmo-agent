@@ -8,11 +8,21 @@ The default backend and conversational assistant are deterministic. All Jira, Te
 
 ---
 
+## Version 18
+
+This functional, synthetic-data proof of concept demonstrates a proposed enterprise architecture. The local demo uses a deterministic assistant. Live Microsoft inference and enterprise connectivity remain unverified.
+
+[Current walkthrough and setup](docs/V18.md) · [Standalone demonstration](demo/FPT_PMO_Final_Prototype.html) · [Project Beta](docs/screenshots/v18-beta.png) · [Project Gamma](docs/screenshots/v18-gamma.png)
+
+Use **Organisation Chart** and the header selector to inspect one authorised project. **Information register** combines requests, financial evidence, decisions and reporting. **Data Visualisation** includes charts and the audience-specific **Performance Statement**. Ask the assistant for quality records and supporting documents. **Issues** separates outstanding tickets from the risk register.
+
 ## Application preview
 
-**Portfolio overview — 4/6 fields resolved, portfolio totals withheld**
+**Project overview with separate reported status, calculated health and PMO review**
 
-![Portfolio overview](docs/screenshots/overview.png)
+![Portfolio overview](docs/screenshots/v18-after.png)
+
+The remaining screenshots illustrate earlier versions of the workflows.
 
 **Earned value comparison — 12/12 resolved, hidden issue flagged for Beta**
 
@@ -242,11 +252,11 @@ This example walks through the November 2026 margin workflow end to end.
 
 **2. Identify the Beta gap.** Select Project Beta, open **Ask PMO Assistant**, and ask "What is missing for Project Beta?" The assistant reports a stale October cost and a missing confirmed November actual cost. It names the Cost Controller as the responsible owner.
 
-**3. Collect Beta's cost.** Under **Information Requests**, draft the request. Review the recipient, field, and message body, then approve the specific version. Confirm **Simulate delivery**. When the reply arrives in the Inbox, select **Confirmed cost** (USD 68,000). The partial reply (USD 70,000 estimate) demonstrates why unconfirmed values are excluded. The portfolio moves to **5/6**.
+**3. Collect Beta's cost.** Under **Information register**, draft the request. Review the recipient, field, and message body, then approve the specific version. Confirm **Simulate delivery**. When the reply arrives in the Inbox, select **Confirmed cost** (USD 68,000). The partial reply (USD 70,000 estimate) demonstrates why unconfirmed values are excluded. The portfolio moves to **5/6**.
 
 **4. Resolve the Gamma conflict.** Select Gamma and repeat the outreach steps. After Finance confirmation arrives with a CSV attachment, both the Jira value (USD 110,000) and the Finance value (USD 120,000) remain visible. Select USD 120,000 and enter the documented reason (change order CO-17). The portfolio reaches **6/6**.
 
-**5. Draft and approve the report.** Select **All projects → Financial Information**. Ask the assistant "Generate a November portfolio margin report". Open **Management Reports**, record review, and confirm approval. The figures are USD 300,000 revenue, USD 252,000 cost, and **16.00%** weighted margin. Download as HTML or JSON. Release is a local simulation.
+**5. Draft and approve the report.** Select **All projects → Information register**. Ask the assistant "Generate a November portfolio margin report". Open **Management Reports**, record review, and confirm approval. The figures are USD 300,000 revenue, USD 252,000 cost, and **16.00%** weighted margin. Download as HTML or JSON. Release is a local simulation.
 
 ---
 

@@ -13,9 +13,13 @@ from urllib.request import Request, build_opener, ProxyHandler
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-ZIP = ROOT/"FPT-PMO-Final-Prototype.zip"
+ZIP = ROOT/"FPT-PMO-Prototype-v18.zip"
 PREFIX = "FPT PMO Agent/"
-FILES = """README.md requirements.txt .gitignore examples/generate.py templates/margin.json
+FILES = """docs/MICROSOFT_COPILOT.md docs/V18.md tests/test_refinements.py docs/screenshots/v18-after.png docs/screenshots/v18-before.png
+docs/screenshots/v18-beta.png docs/screenshots/v18-gamma.png
+app/charts.py app/web/charts.js tests/test_charts.py docs/V17.md
+docs/screenshots/v17-indices.png docs/screenshots/v17-hours.png docs/screenshots/v17-margins.png
+README.md requirements.txt .gitignore examples/generate.py templates/margin.json
 app/evm.py templates/evm.json fixtures/evm.json fixtures/evm_close.csv tests/test_evm.py docs/EVM.md
 app/orgchart.py fixtures/org_chart.csv fixtures/routing.json fixtures/evm_bundle.json
 tests/test_collection.py docs/AGENT_FEATURES.md
@@ -25,7 +29,7 @@ tests/test_periods.py tests/test_period_chat.py tests/test_period_reports.py tes
 app/requirements.py app/supplementary.py app/management.py templates/comprehensive.json
 fixtures/supplementary.json tests/test_supplementary.py tests/test_management.py docs/COMPREHENSIVE_REPORTING.md
 app/__init__.py app/agent.py app/collection.py app/copilot.py app/dashboard.py app/demo.py
-app/margin.py app/planner.py app/portfolio.py app/report.py app/report_output.py app/reports.py
+app/margin.py app/planner.py app/recommendation.py app/portfolio.py app/report.py app/report_output.py app/reports.py
 app/storage.py app/workflow.py app/workiq.py
 app/web/index.html app/web/app.css app/web/app.js app/web/mark.svg
 fixtures/demo.json fixtures/portfolio.json fixtures/replies.json fixtures/copilot.json
@@ -34,14 +38,17 @@ tests/test_browser.py tests/test_copilot.py tests/test_dashboard.py tests/test_f
 tests/test_portfolio.py tests/test_reports.py tests/test_workflow.py
 docs/DEMO.md docs/HANDOVER.md docs/EVALUATION.md docs/microsoft-future.md
 app/evaluate_ai.py app/interpretation.py app/provider.py app/screen.py
-app/web/assistant.js app/web/base.js app/web/collection.js app/web/finance.js app/web/forms.js app/web/views.js
-fixtures/ai_cases.json tests/test_ai.py tests/test_standalone.py tests/test_parity.py tests/test_final.py
+app/web/assistant.js app/web/dialogue.js app/web/base.js app/web/collection.js app/web/finance.js app/web/forms.js app/web/views.js
+fixtures/ai_cases.json tests/test_ai.py tests/test_standalone.py tests/test_parity.py tests/test_final.py tests/test_review_ui.py tests/test_conversation.py tests/test_recommendation.py tests/test_evidence_ui.py
+docs/EVIDENCE_REVIEW.md docs/screenshots/m16-abstention.png docs/screenshots/m16-recommended.png
+docs/screenshots/m15-summary.png docs/screenshots/m15-details.png docs/screenshots/m15-request.png
+docs/screenshots/m14-before.png docs/screenshots/m14-after.png docs/screenshots/m14-help.png docs/screenshots/m14-request.png
 docs/WORKSPACE_UI.md docs/AI_INTEGRATION.md docs/FINAL_DEMO.md docs/FINAL_EVALUATION.md
 docs/screenshots/assistant.png docs/screenshots/beta-worklogs.png docs/screenshots/bundle.png
 docs/screenshots/evm.png docs/screenshots/incomplete-finance.png docs/screenshots/management.png
 docs/screenshots/overview.png docs/screenshots/review.png docs/screenshots/untrusted-image.png
 requirements-ocr.txt build_demo.py standalone.js verify_final.py demo/FPT_PMO_Final_Prototype.html""".split()
-SECRET = re.compile(rb"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|Bearer [a-z0-9._-]{24,}|eyJ[a-z0-9_-]{18,}\.|(?:password|client_secret|api_key|access_token)\s*[:=]\s*['\x22][a-zA-Z0-9+_./=-]{20,}|C:\\Users\\Harinee|sk-[A-Za-z0-9_-]{28,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{32,})")
+SECRET = re.compile(rb"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|Bearer [a-z0-9._-]{24,}|eyJ[a-z0-9_-]{18,}\.|(?:password|client_secret|api_key|access_token)\s*[:=]\s*['\x22][a-zA-Z0-9+_./=-]{20,}|[A-Z]:\\Users\\[a-z0-9._-]+\\|sk-[A-Za-z0-9_-]{28,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{32,})")
 
 
 def require(ok,reason):
@@ -132,6 +139,9 @@ def fresh(z):
 
 if __name__=="__main__":
     if "build" in sys.argv:
+        require(ZIP.name=="FPT-PMO-Prototype-v18.zip","Unexpected destination")
+        for n in FILES:
+            source(n)
         with ZipFile(ZIP,"w",compression=ZIP_DEFLATED) as z:
             for n in FILES:
                 z.writestr(PREFIX+n,source(n))

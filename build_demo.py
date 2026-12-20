@@ -35,6 +35,8 @@ def export():
                 w["specs"][k] = {}
                 messages = d.replies(k,dict(read_json("fixtures/portfolio.json"),period=key))
                 for pid,p in w[k]["summary"]["projects"].items():
+                    for review in p["advice"].values():
+                        review["method"] = "Browser simulation · deterministic fixture rules"
                     for recipient,fields in p["proposed_requests"].items():
                         def step(action, **kwargs):
                             rev = endpoints["/api/state"](k,key)["revision"]
@@ -54,11 +56,18 @@ def export():
                                 issue = None
                             except ValueError as exc:
                                 items,issue=[],str(exc)
-                            options.append(dict(option=option,message=msg,items=items,issue=issue))
+                            # Compile advice only for validated fixture replies, in the isolated build DB.
+                            advice = {}
+                            if items and not issue and "conflict" in p["gaps"].values():
+                                received = step("reply", ref=option["key"], version=req["version"])
+                                advice = received["summary"]["projects"][pid]["advice"]
+                                for review in advice.values():
+                                    review["received"] = None
+                            options.append(dict(option=option,message=msg,items=items,issue=issue,advice=advice))
                         w["specs"][k][pid] = dict(body=req["body"],recipient=recipient,fields=fields,
                                                  channel=req["channel"],options=options)
             periods[key]=w
-        return jsonable_encoder(dict(calendar=calendar,periods=periods,
+        return jsonable_encoder(dict(followups=d.planner.FOLLOWUPS,calendar=calendar,periods=periods,
             templates={k:read_json("templates/"+k+".json") for k in ("margin","evm","comprehensive")},
             examples=read_json("fixtures/supplementary.json")))
 
@@ -89,10 +98,10 @@ def build():
             scripts.append((ROOT/"standalone.js").read_text(encoding="utf8"))
         if name=="assistant.js":
             js=js.split("function assistantTools()")[0]
-            js=js.replace("Provider & image","Demo limits").replace("Local · deterministic","Browser simulation")
+            js=js.replace("Tools & image","Demo limits").replace("Local · deterministic","Browser simulation")
         if name=="app.js":
             js=js.replace("workspace11","demo13ui").replace("Earlier databases stay archived locally.","This clears all simulated periods in this tab.")
-            js=js.replace("Local agent","Browser simulation").replace('sessionStorage.getItem','demoStore.getItem').replace('sessionStorage.setItem','demoStore.setItem')
+            js=js.replace("Deterministic demo","Browser simulation").replace('sessionStorage.getItem','demoStore.getItem').replace('sessionStorage.setItem','demoStore.setItem')
             js=js.replace('case "screen":return screenUpload()','case "screen":return assistantTools()')
         scripts.append(js)
     html=html.replace("</body>","".join("<script>\n"+s+"\n</script>" for s in scripts)+"</body>")

@@ -1,8 +1,12 @@
 # Technical handover · final student prototype
 
+See the [v18 guide](V18.md) for current navigation, launch steps and screenshots. Earlier examples retain historical labels.
+
+For version 17, start with [the visualisation handover](V17.md). Data Visualisation replaces the primary report entry. Open Report history for formal versions. Earlier release results below describe their original builds.
+
 ## Which copy to use
 
-Send `demo/FPT_PMO_Final_Prototype.html` for a browser-only walkthrough. Download the file before opening it in Chrome or Edge. A mail attachment preview may disable JavaScript. The gold notice identifies the simulation. The source archive `FPT-PMO-Final-Prototype.zip` contains the full implementation and this HTML. Extract it to a writable folder. Use the full application for authoritative results, evidence validation, SQLite persistence and OCR.
+Send `demo/FPT_PMO_Final_Prototype.html` for a browser-only walkthrough. Download the file before opening it in Chrome or Edge. A mail attachment preview may disable JavaScript. The gold notice identifies the simulation. The source archive `FPT-PMO-Prototype-v18.zip` contains the full implementation and this HTML. Extract it to a writable folder. Use the full application for authoritative results, evidence validation, SQLite persistence and OCR.
 
 ## Windows setup
 
@@ -32,7 +36,7 @@ Check Agent Connections and Diagnostics. Clear the OCR setting with `set PMO_OCR
 
 ## Operation and recovery
 
-- Select **Reset demo** in the sidebar and confirm. Expect November 2026, All projects, margin 4/6 and EVM 9/12. Reset starts a fresh run across all periods. Old Python databases remain under data/dashboard. CLI histories are separate. No database editing is needed.
+- Select **Reset demo** in the sidebar and confirm. Expect November 2026 and All projects. Open Information register for margin 4/6 and EVM 9/12. Reset starts a fresh run across all periods. Old Python databases remain under data/dashboard. CLI histories are separate. No database editing is needed.
 - Use one presenting tab. A refresh reads current backend records. If another tab changes a record, reload and review its current version before deciding. **New conversation** clears the visible conversation while preserving business records. Reload returns provider selection to local mode.
 - On a phone, close the assistant before navigating, use the menu and scroll wide tables horizontally. Check selected project, period, report type and version when an expected action is absent.
 - The single file keeps state in sessionStorage for that tab, with an in-memory fallback when unavailable. Reset clears the simulated run. Close the tab to discard its ordinary session. Refresh persistence depends on browser storage policy and capacity. Browser storage, downloads and archived databases are local. They must contain only synthetic information.
