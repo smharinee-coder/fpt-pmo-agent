@@ -51,7 +51,8 @@ function update(w){
    }
    const req=s.requests.find(r=>r.project===id),spec=w.specs[k][id]
    p.proposed_requests={}
-   if(spec&&(!req||req.status==="rejected")&&Object.keys(p.gaps).length)
+  const followUpForConflict=req?.status==="answered"&&spec?.fields.some(field=>p.gaps[field]==="conflict")
+  if(spec&&((!req||req.status==="rejected")&&Object.keys(p.gaps).length||followUpForConflict))
     p.proposed_requests[spec.recipient]=spec.fields
    if(req?.status==="sent")for(const {option,message} of spec.options)
     if(!s.inbox.some(m=>m.ref===message.ref))s.available.push(option)

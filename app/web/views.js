@@ -14,38 +14,37 @@ function observations(id){
  return {notes,waiting,review:x.requirements.filter(r=>r.status==="awaiting_pmo_acceptance").length,
   required:x.readiness.required-x.readiness.accepted, rec:x.readiness.recommendations}
 }
+function projectSubtabs(active){
+ return '<div class="project-subtabs" role="tablist" aria-label="Project overview sections">'+
+  btn("view","Overview",{tab:"overview",scope:ui.scope},active==="summary"?"chosen":"")+
+  btn("view","Information register",{tab:"requests",scope:ui.scope,kind:"margin"},active==="information"?"chosen":"")+'</div>'
+}
+function projectInformation(){
+ return projectSubtabs("information")+collectionView()
+}
 function overview(){
- const rows=[],pending=[]
+ const rows=[]
  for(const id of ids()){
   const p=data.overview[id].records[0],o=observations(id)
   if(![p.name,p.manager,p.unit,id].join(" ").toLowerCase().includes(search)||!match("Health",p.reported_status))continue
   const states=o.notes.map(n=>n[2])
   if(o.waiting)states.push("awaiting response")
-  if(o.review)states.push("awaiting acceptance")
+  if(o.review)states.push("Need PM review")
   if(o.required)states.push("required context")
   if(!states.length)states.push("ready")
   if(o.rec)states.push("recommended")
   if(filters.Information&&!states.includes(filters.Information))continue
   const state=join([...new Set(states)].map(x=>tag(x)))
-  rows.push([projectButton(id)+hint(id+" · "+p.unit),esc(p.manager),tag(p.reported_status),
+  rows.push([ui.scope===portfolio?projectButton(id)+hint(id+" · "+p.unit):esc(id)+hint(p.unit),esc(p.manager),tag(p.reported_status),
     '<b>'+p.progress_pct+'%</b>'+progress(p.progress_pct,100),
     '<b>'+fieldCount("margin",id)+'</b>'+hint("Margin")+hint("EVM · "+fieldCount("evm",id)),
     '<div class="badges">'+state+'</div>'+hint((o.notes.length+o.required)+" required gaps · "+o.rec+" suggested"),
     esc(p.updated.slice(0,10))+hint(p.updated.slice(11,16)+" UTC")])
-  for(const [kind,f,issue] of o.notes)pending.push('<div class="item">'+icon(issue==="conflict"?"warn":issue==="stale"?"time":"request")+
-   '<div><b>'+esc(fields[f])+'</b>'+hint(p.name+" · "+kind.toUpperCase())+'</div>'+tag(issue)+openView("requests","Review",id,kind)+'</div>')
-  if(o.required||o.review)pending.push('<div class="item">'+icon("inbox")+'<div>Supplementary information'+hint(p.name)+'</div>'+openView("requests","Review",id,"comprehensive")+'</div>')
  }
- const toolbar=actions(filter("Health",allIds().map(id=>data.overview[id].records[0].reported_status))+filter("Information",["ready","missing","stale","conflict","required context","recommended","awaiting response","awaiting acceptance"]))
- const readiness=["margin","evm"].map(k=>{
-  const count=fieldCount(k), [n,d]=count.split(" ")[0].split("/")
-  return '<div class="meter">'+actions('<b>'+types[k]+'</b><strong>'+count+'</strong>')+progress(n,d)+'</div>'
- }).join("")
- const extra=ids().reduce((a,id)=>{const r=data.extra[id].readiness;return [a[0]+r.accepted,a[1]+r.required,a[2]+r.recommendations]},[0,0,0])
- return card(ui.scope===portfolio?"Projects · "+rows.length:"Project details",table(["Project / Unit","Project manager","PM status","Delivery","Readiness","Information status","Updated"],rows,"overview"),toolbar)+
- '<div class="split">'+card("Required follow-ups",pending.join("")||empty("Up to date","No outstanding required items."),openView("requests","All requests"))+
- card("Reporting readiness",content(readiness+actions("<b>Required context</b>"+tag(extra[1]?extra[0]+"/"+extra[1]+" accepted":"None required"))+hint(extra[2]+" optional recommendations")+openView("financial","Financial information")),"","Validated inputs · "+title(ui.scope))+'</div>'+
- (ui.scope!==portfolio?card("Supporting evidence",content(keyValues(data.overview[ui.scope].records[0])+openView("documents","Supporting documents")+openView("org","Inspect owners")))+supplementPanel(ui.scope):"")
+ const toolbar=actions(filter("Health",allIds().map(id=>data.overview[id].records[0].reported_status))+filter("Information",["ready","missing","stale","conflict","required context","recommended","awaiting response","Need PM review"]))
+ return (ui.scope!==portfolio?projectSubtabs("summary"):"")+card(ui.scope===portfolio?"Projects · "+rows.length:"Project summary",table(["Project / Unit","Project manager","PM status","Delivery","Readiness","Information status","Updated"],rows,"overview"),toolbar)+
+ (ui.scope===portfolio?portfolioFinancialSummary():"")+
+ (ui.scope!==portfolio?card("Supporting evidence",content(keyValues(Object.fromEntries(Object.entries(data.overview[ui.scope].records[0]).filter(([key])=>!['name','project'].includes(key))))+openView("documents","Supporting documents")+openView("org","Inspect owners")))+supplementPanel(ui.scope):"")
 }
 function keyValues(obj){
  return '<dl>'+Object.entries(obj).map(([key,value])=>'<dt>'+esc(label(key))+'</dt><dd>'+esc(value==null?"—":typeof value==="object"?JSON.stringify(value):value)+'</dd>').join("")+'</dl>'
@@ -93,10 +92,24 @@ function categoryView(){
   (related.length?card("Related requirements",content(related.join("")),openView("requests","Supplementary collection",ui.scope,extraKind)):"")
 }
 function organization(){
- const records=data.org.filter(r=>ids().some(id=>r.projects.split("|").includes(id)))
- return card("Project assignments",table(["Name","Role","Unit","Projects","Reports to","Status","Delegate"],records.map(r=>[
-  esc(r.name)+hint(r.id),esc(r.role),esc(r.unit),esc(r.projects.replaceAll("|",", ")),esc(person(r.reports_to)),tag(r.status),esc(r.delegate||"—")
- ])),"","Synthetic responsibilities · assessed "+data.rules.assessment_date)+card("Routing decisions",table(["Project","Information","Role precedence","Accountable","Acting contact","Routing reason"],
+ const people=new Map(data.org.map(r=>[r.id,r]))
+ const included=new Set(data.org.filter(r=>ids().some(id=>r.projects.split("|").includes(id))).map(r=>r.id))
+ for(const id of [...included]){
+  let node=people.get(id)
+  while(node?.reports_to&&!included.has(node.reports_to)){included.add(node.reports_to);node=people.get(node.reports_to)}
+ }
+ const records=[...included].map(id=>people.get(id)).filter(Boolean)
+ const children=id=>records.filter(r=>r.reports_to===id)
+ const nodeCard=r=>'<div class="org-person"><strong>'+esc(r.name)+'</strong><span>'+esc(r.role)+'</span><small>'+esc(r.unit)+' · '+esc(r.id)+'</small><div>'+tag(r.status)+(r.delegate?hint("Delegate · "+person(r.delegate)):"")+'</div></div>'
+ const descendants=r=>{
+  const nested=children(r.id)
+  return nodeCard(r)+(nested.length?'<div class="org-nested">'+nested.map(child=>'<div class="org-child">'+descendants(child)+'</div>').join("")+'</div>':"")
+ }
+ const roots=records.filter(r=>!r.reports_to||!included.has(r.reports_to))
+ const root=roots.find(r=>!r.reports_to)||roots[0]
+ const branches=root?children(root.id):[]
+ const chart=root?'<div class="org-chart"><div class="org-root">'+nodeCard(root)+'</div><div class="org-branches" style="--branch-count:'+Math.max(branches.length,1)+'">'+branches.map(r=>'<div class="org-branch">'+descendants(r)+'</div>').join("")+'</div></div>':empty("No reporting lines","There are no organisation contacts in this project scope.")
+ return card("Organisation chart",chart,"","Reporting lines and routing contacts · assessed "+data.rules.assessment_date)+card("Routing decisions",table(["Project","Information","Role precedence","Accountable","Acting contact","Routing reason"],
  ids().flatMap(id=>Object.entries({...data.margin.summary.projects[id].routing,...data.evm.summary.projects[id].routing,...data.contacts[id]}).map(([key,r])=>[
  esc(title(id)),esc(fields[key]||label(key)),esc(data.rules.roles[key].join(" → ")),esc(r.accountable_owner),esc(r.acting_contact)+hint(r.role),tag(r.status)+hint(r.reason)
  ]))),"","Escalation · "+data.rules.escalation_role)

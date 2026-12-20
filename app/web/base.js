@@ -17,7 +17,7 @@ const paths={
 };
 const icon = name => name ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[name]+'"/></svg>' : '';
 const btn=(act,label,props={},cls="",symbol="")=>'<button type="button" class="'+cls+'" data-act="'+act+'" data-props="'+esc(JSON.stringify(props))+'">'+icon(symbol)+esc(label)+'</button>';
-const label=x=>String(x).replaceAll("_"," ").replace(/^./,a=>a.toUpperCase());
+const label=x=>{const text=String(x).replaceAll("_"," ").replace(/^./,a=>a.toUpperCase());return text.toLowerCase()==="awaiting pmo acceptance"?"Need PM review":text}
 const pick=(id,options,value)=>'<select id="'+id+'" aria-label="'+id+'">'+options.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select>';
 const empty=(title,description,extra="")=>'<div class="empty"><h3>'+esc(title)+'</h3>'+esc(description)+'<br>'+extra+'</div>';
 const card=(title,inside,tools="",subtitle="")=>'<section class="card"><div class="title"><div><h2>'+esc(title)+'</h2>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'</div><div class="actions">'+tools+'</div></div>'+inside+'</section>';
@@ -34,18 +34,18 @@ Object.assign(paths,{
  close:"M6 6l12 12M18 6L6 18",expand:"M14 3h7v7M21 3l-7 7M10 21H3v-7M3 21l7-7",minus:"M4 12h16",back:"M20 12H4m7 7-7-7 7-7"
 })
 const tabs={
- overview:["Project Overview","grid"],tickets:["Issues and Tickets","list"],milestones:["Delivery and Milestones","flag"],
- daily:["Daily and Weekly Reports","date"],worklogs:["Worklogs and Resources","time"],quality:["Quality Control","shield"],
+ overview:["Project Overview","grid"],milestones:["Delivery and Milestones","flag"],
+ daily:["Daily and Weekly Updates","date"],worklogs:["Worklogs and Resources","time"],quality:["Quality Control","shield"],
  financial:["Financial Information","chart"],risks:["Risks and Issues","warn"],documents:["Supporting Documents","evidence"],
- org:["Organisation Chart","tree"],requests:["Information Requests","inbox"],reports:["Management Reports","report"],
+ org:["Organisation Chart","tree"],visualisations:["PMO Visualisations","chart"],requests:["Information register","inbox"],
  audit:["Audit History","activity"],diagnostics:["Agent Connections and Diagnostics","plug"]
 }
 const types={margin:"Margin",evm:"Earned Value Management",comprehensive:"Comprehensive"}
 const fields={revenue:"Revenue",actual_cost:"Actual cost",earned_value:"Earned value",planned_value:"Planned value",budget_at_completion:"Budget at completion",actual_cost_to_date:"Actual cost to date"}
 const portfolio="portfolio"
-const ui={scope:portfolio,tab:"overview",kind:"margin",period:null,version:null,audience:"pmo",cadence:"daily",open:false}
+const ui={scope:portfolio,tab:"overview",kind:"margin",period:null,version:null,audience:"bom",cadence:"daily",open:false,generated:false}
 let data,calendar,views={},busy=false,conversation=[],errors=[],timer,search="",filters={}
-const statusColor=x=>/^(green|resolved|ready|accepted|approved|released|completed|available|closed|active)$/i.test(x)?"good":/^(red|high|conflict|blocked|rejected|overdue|excluded|absent_from_inspected_sources)/i.test(x)?"bad":/amber|missing|stale|awaiting|incomplete|not_yet|pending|clarification|partial|incorrect|unauthorised/i.test(x)?"warn":""
+const statusColor=x=>/^(green|resolved|ready|accepted|approved|released|completed|available|closed|active)$/i.test(x)?"good":/^(red|high|conflict|blocked|rejected|overdue|excluded|absent_from_inspected_sources)/i.test(x)?"bad":/amber|missing|stale|awaiting|incomplete|not_yet|pending|clarification|partial|incorrect|unauthorised|need.*review/i.test(x)?"warn":""
 const tag=(x,cls=statusColor(x))=>'<span class="tag '+cls+'">'+esc(label(x))+'</span>'
 const num=(x,d=0)=>x==null?"—":Number(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})
 const money=x=>num(x,2), pct=x=>x==null?"—":num(x,2)+"%"
@@ -55,7 +55,6 @@ const ids=(scope=ui.scope)=>scope===portfolio?allIds():[scope]
 const title=id=>id===portfolio?"Portfolio":data.margin.summary.projects[id]?.name||id
 const person=id=>data.margin.people[id]||id||"Unassigned"
 const projectButton=id=>btn("project",title(id),{id},"link")
-const scopeKey=(kind,id)=>kind==="margin"?id:kind+":"+id
 const openView=(tab,text,scope=ui.scope,kind=ui.kind,cls="link",version=null)=>btn("view",text,{tab,scope,kind,version},cls,"right")
 const join=items=>items.filter(Boolean).join("")
 const hint=x=>'<small>'+esc(x)+'</small>'
@@ -69,7 +68,6 @@ const fieldCount=(kind,scope=ui.scope)=>{
  const state=data[kind], p=state.summary.projects[scope]
  return (p?Object.keys(p.values).length+"/"+state.required_fields.length:state.summary.resolved+"/"+state.summary.required)+" fields"
 }
-const reportURL=(kind,id,v,fmt,download=false)=>"/api/report/"+encodeURIComponent(scopeKey(kind,id))+"/"+v+"?"+new URLSearchParams({run:data.margin.token,period:ui.period,audience:ui.audience,format:fmt,download})
 function notice(message,error=false){
  clearTimeout(timer);$("toast").textContent=message;$("toast").className=error?"error":"";$("toast").hidden=false
  timer=setTimeout(()=>$("toast").hidden=true,error?7000:3100)

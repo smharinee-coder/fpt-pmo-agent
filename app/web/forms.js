@@ -21,7 +21,7 @@ function newRequirement(id){
  modal("New information requirement",selectField("Project","project",allIds().map(k=>[k,title(k)]),id||ui.scope)+
  selectField("Reporting period","period",calendar.periods.map(p=>[p.id,p.label]),ui.period)+
  input("Title","title","",true)+input("Description","description")+input("Reason for asking","reason")+
- input("Reporting purpose","purpose","Comprehensive management report",true)+
+ input("Visualisation purpose","purpose","Audience-ready PMO visualisation",true)+
  selectField("Evidence type","kind",[["","Detect from title"],["text","Text explanation"],["reference","Document reference"],["number","Numeric value"]],"")+
  input("Unit for numeric value","unit")+selectField("Classification","classification",[["optional","Optional"],["required","Required"]],"optional")+
  '<fieldset><legend>Relevant sources</legend>'+category+'</fieldset>',"Inspect and create",async values=>{
@@ -36,10 +36,10 @@ function newRequirement(id){
 function requestDialog(p){
  const r=requestsFor(p.kind,p.id).find(x=>x.id===p.rid)
  if(!r||r.version!==p.version)throw Error("Request changed. Refresh and review again.")
- const titleText={edit:"Edit request",approve:"Approve request",reject:"Decline request",send:"Simulate delivery"}[p.op]
+ const titleText={edit:"Edit request",approve:"Approve request",reject:"Decline request",send:"Send request"}[p.op]
  modal(titleText,hint(title(p.id)+" · "+data.margin.month+" · v"+r.version+" · "+r.channel+" to "+r.recipient)+
  routeInfo(r.routing[r.field])+(p.op==="edit"?edit(r.body,"Message · editing clears approval"):note(r.body))+
- hint("Simulated delivery only. The routing rules authorise this recipient."),titleText,
+ hint("The assigned owner and approved request version will be used."),titleText,
  v=>requestStep(p,v.text))
 }
 function manualReply(p){
@@ -56,24 +56,8 @@ function evidenceDialog(p){
  const r=data.extra[p.id].requirements.find(q=>q.id===p.key)
  const text={accept:"Accept information",decline:"Reject information",clarify:"Request clarification",classify:r.classification==="required"?"Make optional":"Make required"}[p.op]
  modal(text,note(r.title)+hint(r.source)+(r.evidence?note(r.evidence.value+" "+r.evidence.unit):"")+
- (["clarify","decline"].includes(p.op)?edit():hint("This decision is logged. Reports may require a fresh review.")),text,v=>
+ (["clarify","decline"].includes(p.op)?edit():hint("This decision is logged. Regenerate visualisations after evidence changes.")),text,v=>
  extra(p.id,{action:p.op,ids:[r.id],text:v.text||"",classification:r.classification==="required"?"optional":"required"},text+" · recorded"))
-}
-function reportStep(p){
- const names={review:"Record review",approve:"Final approval",reject:"Reject report",release:"Simulate release",edit:"Edit commentary"}
- const go=async value=>{
-  const result=await post({action:"report",scope:p.id,report_type:p.kind,version:p.version,decision:p.decision,text:value||""})
-  ui.version=result.navigation.version
-  if(!ui.open){ui.tab="reports";ui.scope=p.id;ui.kind=p.kind}
-  remember({kind:"report",scope:p.id,type:p.kind,version:ui.version})
-  await refresh(false,true)
-  notice(p.decision==="draft"?"Draft saved":names[p.decision]+" recorded")
- }
- if(p.decision==="draft")return go()
- const report=reportList(p.kind,p.id).find(r=>r.version===p.version)
- const text=names[p.decision]
- modal(text,note(types[p.kind]+" · "+title(p.id)+" · "+data.margin.month+" · v"+p.version)+
- (p.decision==="edit"?edit(report.text||"","Revised commentary"):p.decision==="reject"?edit():hint("Applies only to this version. Release is simulated.")),text,v=>go(v.text))
 }
 function profile(){
  modal("Synthetic PMO profile",keyValues({name:person(data.margin.viewer),viewer:data.margin.viewer,period:data.margin.month})+btn("reset","Reset demo"),null)

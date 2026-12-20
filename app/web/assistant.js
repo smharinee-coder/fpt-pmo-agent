@@ -13,7 +13,6 @@ function starterButtons(){
  questions.push(btn("ask","Identify missing information",{text:"What information is missing?"}))
  if(ui.kind==="evm")questions.push(btn("ask","Behind schedule?",{text:"Which projects are behind schedule?"}))
  if(ui.kind===extraKind)questions.push(btn("ask","Outstanding requirements",{text:"Show my outstanding information requirements"}))
- questions.push(btn("ask","Draft "+types[ui.kind]+" report",{text:"Prepare the "+(ui.kind===extraKind?"comprehensive":ui.kind)+" report"}))
  return questions
 }
 function observation(id,category,v){
@@ -37,7 +36,6 @@ function chatContent(c,index){
  const newer=conversation.slice(index+1).some(other=>other.period===c.period&&other.scope===c.scope&&other.type===c.type&&
    ["requests","requirements","gaps","finding"].includes(other.kind))
  if(!active&&c.kind!=="text")html+=restore
- else if(c.kind==="report")html+=reportCard(c.type,c.scope,c.version,true)
  else if(c.kind==="view")html+=c.records.map(v=>observation(v.project,c.category,v)).join("")
  else if(c.kind==="metrics")html+=metrics(c.type,c.scope)+comparison(c.type,c.scope)+openView("financial","View evidence",c.scope,c.type)
  else if(c.kind==="source")html+=openView(c.tab,"Open "+tabs[c.tab][0],c.scope,c.type)
@@ -126,11 +124,9 @@ async function inspectView(){
   await attachViews(c)
  }else if(ui.tab==="financial")c.kind="metrics"
  else if(ui.tab==="requests")c.kind="requests"
- else if(ui.tab==="reports"&&reportList(ui.kind,ui.scope).length){
-  c.kind="report";c.version=ui.version||reportList(ui.kind,ui.scope)[0].version
- }else{
+ else{
   c.kind="source";c.answer=ui.tab==="audit"?auditRows().length+" recorded events":ui.tab==="org"?
-   ids().map(id=>Object.values(data.contacts[id])[0].reason).join(" "):ui.tab==="diagnostics"?data.diagnostics.method:"No report for this selection."
+  ids().map(id=>Object.values(data.contacts[id])[0].reason).join(" "):ui.tab==="diagnostics"?data.diagnostics.method:"No additional details for this selection."
  }
  remember(c);drawChat(true)
 }

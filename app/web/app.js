@@ -2,11 +2,11 @@
 function save(){
  try{sessionStorage.setItem("workspace11",JSON.stringify({token:data.margin.token.split("_")[0],ui,conversation}))}catch{notice("Tab storage full. Conversation kept in memory.",true)}
 }
-const reportKinds=()=>["financial","reports","requests"].includes(ui.tab)
+const reportKinds=()=>["financial","requests"].includes(ui.tab)
 function navigation(){
- $("nav").innerHTML=Object.entries(tabs).map(([key,[text,symbol]],i)=>
-  (i===0||i===10?'<h3>'+(i?"PMO operations":"Project workspace")+'</h3>':"")+
-  '<button aria-label="'+text+'" title="'+text+'" data-act="tab" data-key="'+key+'" '+(ui.tab===key?'aria-current="page"':'')+'>'+icon(symbol)+'<span>'+text+'</span></button>').join("")+
+ $("nav").innerHTML=Object.entries(tabs).filter(([key])=>key!=="requests").map(([key,[text,symbol]],i)=>
+  (i===0?'<h3>Project workspace</h3>':i===9?'<h3>Performance</h3>':"")+ 
+  '<button aria-label="'+text+'" title="'+text+'" data-act="tab" data-key="'+key+'" '+((ui.tab===key||ui.tab==="requests"&&key==="overview")?'aria-current="page"':'')+'>'+icon(symbol)+'<span>'+text+'</span></button>').join("")+ 
   '<div class="bottom">'+btn("reset","Reset demo",{},"","reset")+hint("Synthetic workspace · Local")+'</div>'
 }
 function render(scroll=false){
@@ -20,10 +20,12 @@ function render(scroll=false){
  $("connection").title=ui.live?data.diagnostics.copilot.status:data.diagnostics.label
  $("bell").innerHTML=icon("bell")+(notifications().length?'<sup>'+notifications().length+'</sup>':"")
  const back=ui.scope!==portfolio?btn("portfolio","Portfolio",{},"link","back"):""
- const tools=ui.tab==="overview"?draftReport("margin",ui.scope):ui.tab==="reports"?btn("refresh","Refresh"):openView("reports","Reports",ui.scope,ui.kind)
- const header='<div class="page-head"><div>'+actions(back+hint((ui.scope===portfolio?"All projects":title(ui.scope))+"  /  "+data.margin.month))+
- '<h1>'+tabs[ui.tab][0]+'</h1></div>'+tools+'</div>'
- const view={overview,financial,org:organization,requests:collectionView,reports:reportsView,audit:()=>audit(),diagnostics}
+ const tools=ui.tab==="visualisations"?"":ui.tab==="overview"?openView("visualisations","Generate visualisation",ui.scope,ui.kind,"primary","chart"):openView("visualisations","PMO Visualisations",ui.scope,ui.kind)
+ const breadcrumb=ui.scope===portfolio?"All projects / "+data.margin.month:["overview","requests"].includes(ui.tab)?data.margin.month:title(ui.scope)+" / "+data.margin.month
+ const pageTitle=["overview","requests"].includes(ui.tab)&&ui.scope!==portfolio?title(ui.scope):ui.tab==="requests"?"Information register":tabs[ui.tab][0]
+ const header='<div class="page-head"><div>'+actions(back+hint(breadcrumb))+
+ '<h1>'+esc(pageTitle)+'</h1></div>'+tools+'</div>'
+ const view={overview,financial,org:organization,requests:ui.scope===portfolio?collectionView:projectInformation,visualisations,audit:()=>audit(),diagnostics}
  $("workspace").innerHTML=header+(view[ui.tab]||categoryView)()
  drawChat(scroll);save()
 }
@@ -44,18 +46,24 @@ async function refresh(restart=false,scroll=false){
  }
  data=next
  if(![portfolio,...allIds()].includes(ui.scope))ui.scope=portfolio
+ if(ui.tab==="reports")ui.tab="visualisations"
+ if(ui.tab==="tickets")ui.tab="overview"
+ if(!tabs[ui.tab]&&ui.tab!=="requests")ui.tab="overview"
+ if(!Object.hasOwn(visualAudiences,ui.audience))ui.audience="bom"
  await loadViews()
+ if(ui.tab==="visualisations"&&ui.generated)await loadVisualFacts()
  render(scroll)
 }
 async function setPeriod(value){
- ui.period=value;ui.version=null;filters={};views={}
+ ui.period=value;ui.version=null;ui.generated=false;filters={};views={}
  await refresh(false,true)
 }
 async function navigate(tab,scope=ui.scope,kind=ui.kind,version=null){
  if($("modal").open)$("modal").close()
  if(tab==="financial"&&kind===extraKind)kind="margin"
- if(!["reports","requests","financial"].includes(tab))kind="margin"
+ if(!["requests","financial"].includes(tab))kind="margin"
  Object.assign(ui,{tab,scope,kind,version})
+ if(tab==="visualisations")ui.generated=false
  filters={};search="";$("search").value=""
  document.body.classList.remove("mobile-nav")
  await loadViews()
@@ -97,8 +105,23 @@ async function financialStep(kind,id,body,message){
  await refresh(false,true)
  notice(message)
 }
+async function approveAndSend(p){
+ const params={request_id:p.rid,version:p.version,text:""}
+ if(p.kind===extraKind){
+  const approve=await api("/api/requirements",{period:ui.period,project:p.id,revision:data.margin.revision,action:"approve",...params})
+  data.margin.revision=approve.revision
+  await api("/api/requirements",{period:ui.period,project:p.id,revision:approve.revision,action:"send",...params})
+ }else{
+  const approve=await post({scope:p.id,report_type:p.kind,action:"approve",...params})
+  data.margin.revision=approve.data.revision
+  await post({scope:p.id,report_type:p.kind,action:"send",...params})
+ }
+ if(!ui.open){ui.tab="requests";ui.scope=p.id;ui.kind=p.kind}
+ await refresh(false,true)
+ notice("Approved and sent. Simulated responses are available from Notifications.")
+}
 function requestStep(p,text){
- const message={approve:"Approval recorded",reject:"Request declined",send:"Simulated delivery recorded",edit:"New draft saved. Review required.",reply:"Reply processed"}[p.op]
+ const message={approve:"Approval recorded",reject:"Request declined",send:"Request sent",edit:"New draft saved. Review required.",reply:"Simulated response processed"}[p.op]
  const body={action:p.op,version:p.version,request_id:p.rid,text:text||""}
  if(p.kind===extraKind)return extra(p.id,{...body,fixture:p.key},message)
  return financialStep(p.kind,p.id,{...body,ref:p.key||""},message)
@@ -113,10 +136,11 @@ async function handle(b){
   case "project":return navigate("overview",p.id)
   case "portfolio":return navigate(ui.tab,portfolio,ui.kind)
   case "kind":return navigate(ui.tab,ui.scope,p.id)
+  case "generateVisualisation":await loadVisualFacts();ui.generated=true;render();return
   case "cadence":ui.cadence=p.id;return navigate("daily")
   case "reset":return modal("Reset demonstration?",note("Start a new run for all periods. Earlier databases stay archived locally."),"Reset demo",async()=>{
    await post({action:"reset",confirm:true})
-   Object.assign(ui,{tab:"overview",scope:portfolio,kind:"margin",period:calendar.default,audience:"pmo"})
+  Object.assign(ui,{tab:"overview",scope:portfolio,kind:"margin",period:calendar.default,audience:"bom",generated:false})
    views={};filters={};search="";$("search").value="";await refresh(true)
   })
   case "assistTools":return assistantTools()
@@ -125,23 +149,28 @@ async function handle(b){
   case "offline":ui.live=false;render();return
   case "chooseLive":return modal("Choose Microsoft Work IQ?",note("Only authorised synthetic objectives. Interactive sign-in may be required and usage may consume credits. No automatic fallback."),"Use Work IQ",()=>{ui.live=true;render()})
   case "ask":return ask(p.text)
-  case "report":return reportStep(p)
   case "draft":return financialStep(p.kind,p.id,{action:"draft",field:p.field},"Draft saved")
   case "request":return requestDialog(p)
+  case "approveSend":return approveAndSend(p)
   case "reply":return requestStep({...p,op:"reply"})
   case "resolve":return modal("Resolve conflict",note(title(p.id)+" · "+data.margin.month+" · "+fields[p.field]+" · "+money(p.amount)+" · "+p.ref)+edit(),"Record decision",
    v=>financialStep(p.kind,p.id,{action:"resolve",field:p.field,ref:p.ref,text:v.text},"Decision recorded"))
+  case "conflictDecision":return p.decision==="reject"?
+   financialStep(p.kind,p.id,{action:"draft",field:p.field},"Recommendation rejected. A follow-up request is drafted for PMO review and approval."):
+   financialStep(p.kind,p.id,{action:"resolve",field:p.field,ref:p.ref,
+    text:"Approved AI recommendation after PMO review. Selected "+money(p.amount)+" from "+p.ref+"."},
+    "Recommended figure approved")
   case "custom":return newRequirement(p.id)
   case "manualReply":return manualReply(p)
   case "recommend":return extra(p.id,{action:p.op,topic:p.topic,classification:p.classification},p.op==="dismiss"?"Recommendation dismissed":"Requirement added")
   case "assign":return extra(p.id,{action:"assign",ids:[p.key],text:p.contact},"Delivery owner confirmed")
   case "bundle":return extra(p.id,{action:"draft",ids:p.keys},"Combined request drafted")
   case "requirement":return p.op==="draft"?extra(p.id,{action:"draft",ids:[p.key]},"Request drafted"):evidenceDialog(p)
-  case "prompts":return modal("Suggested actions",actions(starterButtons().join("")+btn("ask","Draft comprehensive report",{text:"Generate a comprehensive report"})+btn("ask","Which projects are behind schedule?",{text:"Which projects are behind schedule?"})))
+  case "prompts":return modal("Suggested actions",actions(starterButtons().join("")+btn("view","Open PMO Visualisations",{tab:"visualisations",scope:ui.scope})+btn("ask","Which projects are behind schedule?",{text:"Which projects are behind schedule?"})))
   case "inspect":return inspectView()
   case "restore":{
    const c=conversation[p.index]
-   ui.scope=c.scope;ui.kind=c.type;ui.tab=c.kind==="report"?"reports":"requests"
+  ui.scope=c.scope;ui.kind=c.type;ui.tab=c.kind==="report"?"visualisations":"requests"
    await setPeriod(c.period);drawChat(true);return
   }
   case "close":case "minimize":return showChat(false)
@@ -149,7 +178,7 @@ async function handle(b){
   case "newChat":conversation=[];$("question").value="";drawChat();save();$("question").focus();return
   case "diagnostics":return navigate("diagnostics")
   case "profile":return profile()
-  case "notifications":return modal("Local notifications",notifications().join("")||note("Nothing pending in this scope."))
+  case "notifications":return modal("Notifications",(notifications().length?'<h3>Requests and simulated responses</h3>'+notifications().join(""):note("Nothing pending in this scope.")))
   case "refresh":return refresh()
   case "retry":return location.reload()
  }
@@ -165,8 +194,10 @@ document.addEventListener("change",e=>{
  run(async()=>{
   if(el.id==="Project")return navigate(ui.tab,el.value,ui.kind)
   if(el.id==="period"){$("workspace").scrollTop=0;return setPeriod(el.value)}
+  if(el.id==="statementProject")return navigate("visualisations",el.value)
+  if(el.id==="statementPeriod"){ui.tab="visualisations";return setPeriod(el.value)}
   if(el.id==="Version")ui.version=Number(el.value)
-  else if(el.id==="Audience")ui.audience=el.value
+  else if(el.id==="Audience"){ui.audience=el.value;ui.generated=false}
   else filters[el.id]=el.value
   render()
  })

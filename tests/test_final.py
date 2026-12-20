@@ -1,5 +1,4 @@
 """Release checks against the served app and the isolated file."""
-import json
 import requests
 import pytest
 from test_dashboard import url
@@ -33,30 +32,62 @@ def test_filter_and_scope(request,fixture):
     ui.click(p,"Project Gamma")
     ui.nav(p,"Organisation Chart")
     ui.check(p,"gamma-deputy","on leave")
-    ui.nav(p,"Issues and Tickets")
-    ui.select(p,"Blocked","Status")
-    assert all("Blocked" in row for row in p.locator("main table").last.locator("tbody tr").all_inner_texts()) or "No matching records" in p.inner_text("main")
+    ui.nav(p,"Project Overview")
+    assert not p.get_by_role("button",name="Issue register",exact=True).count()
+    ui.click(p,"Information register")
+    ui.check(p,"Information register","Project Gamma")
+    ui.nav(p,"PMO Visualisations")
+    p.select_option("#Audience","client")
+    ui.idle(p)
+    ui.click(p,"Generate visualisation")
+    ui.check(p,"Cannot generate visualisation","Required evidence is incomplete","Collect required evidence")
+    ui.click(p,"Collect required evidence")
+    ui.check(p,"Information register","Project Gamma")
+    ui.click(p,"Information register")
+    ui.check(p,"Information register","Earned Value Management","Margin")
     ui.select(p,"portfolio")
-    ui.nav(p,ui.FIN)
+    ui.nav(p,"Project Overview")
+    assert p.locator(".portfolio-finance tbody tr").count()==3
+    assert all("—" not in row for row in p.locator(".portfolio-finance tbody tr").all_inner_texts())
+    ui.nav(p,"PMO Visualisations")
     ui.select(p,"2026-Q1","period")
-    ui.check(p,"24.82%")
-    ui.click(p,"Draft report")
-    ui.approve(p)
-    ui.select(p,"2026-FY","period")
-    ui.check(p,"year-to-date","2026-11-30","No report yet")
-    ui.select(p,"2026-Q1","period")
-    ui.check(p,"Approved","24.82%")
+    ui.click(p,"Generate visualisation")
+    ui.check(p,"Cannot generate visualisation","Revenue","Actual cost")
 
 
 @pytest.mark.parametrize("fixture",["page","file_page"])
-def test_management_downloads(request,fixture,monkeypatch):
-    monkeypatch.delenv("PMO_SCREENSHOTS",raising=False)
+def test_complete_project_visualisation(request,fixture):
     p=request.getfixturevalue(fixture)
-    ui.test_management(p)
-    for fmt in ("JSON","HTML"):
-        with p.expect_download() as event:
-            p.get_by_role("link",name=fmt).click()
-        raw=event.value.path().read_text(encoding="utf8")
-        if fmt=="JSON":
-            assert json.loads(raw)["status"]=="approved"
-        assert "SYN-TEAMS-801" in raw and "192" in raw
+    ui.select(p,"P001")
+    ui.nav(p,"PMO Visualisations")
+    ui.select(p,"bom","Audience")
+    ui.click(p,"Generate visualisation")
+    ui.check(p,"Project performance statement","Board of Management (BOM)","Project health distribution","Delivery progress by project")
+
+
+@pytest.mark.parametrize("fixture",["page","file_page"])
+def test_approve_sends_and_notifies_simulated_response(request,fixture):
+    p=request.getfixturevalue(fixture)
+    ui.select(p,"P002")
+    ui.nav(p,"Project Overview")
+    ui.click(p,"Information register")
+    ui.click(p,"Draft request")
+    ui.click(p,"Approve & send")
+    ui.check(p,"Sent","Simulated responses")
+    p.get_by_role("button",name="Notifications").click()
+    ui.check(p,"Simulated responses","Simulated response","Project Beta",root="#modal")
+
+
+@pytest.mark.parametrize("fixture",["page","file_page"])
+def test_csv_reply_preview_and_rejection_drafts_followup(request,fixture):
+    p=request.getfixturevalue(fixture)
+    ui.select(p,"P003")
+    ui.nav(p,"Project Overview")
+    ui.click(p,"Information register")
+    ui.click(p,"Draft request")
+    ui.click(p,"Approve & send")
+    ui.click(p,"Finance clarification + CSV")
+    ui.check(p,"MAIL-312","The Jira figure predates change order","gamma-approval.csv","Parsed attachment evidence","USD 120,000.00")
+    ui.click(p,"Reject recommendation")
+    ui.check(p,"Draft","Approve & send","Reconcile conflicting records","finance")
+    assert not p.get_by_role("button",name="Select this value",exact=True).count()
